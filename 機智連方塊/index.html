@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="機智連方塊" />
+  <meta name="theme-color" content="#f9f5ec" />
+  <title>機智連方塊｜數學互動拼圖</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Navigation -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <div class="brand-logo" aria-hidden="true">
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <h1 class="brand-title">機智連方塊</h1>
+      </div>
+
+      <nav class="level-tabs" id="levelTabs" aria-label="關卡切換"></nav>
+
+      <div class="top-actions">
+        <button class="icon-btn" id="btnSound" title="開關音效">🔊 音效</button>
+        <button class="icon-btn" id="btnGuide">🧩 認識零件</button>
+        <button class="icon-btn stamp-book-btn" id="btnStampBook">
+          🏆 集章冊 <span id="totalStampCount">0/16</span>
+        </button>
+        <button class="icon-btn teacher-btn" id="btnTeacher" title="教師專區（需密碼）">🔑 教師</button>
+      </div>
+    </header>
+
+    <!-- Main Game Area -->
+    <main class="workspace">
+      <!-- Left: Puzzle Board -->
+      <section class="board-column">
+        <div class="puzzle-strip">
+          <div class="puzzle-info">
+            <div class="puzzle-heading">
+              <span id="puzzleTitle">第一關 · 認證 1</span>
+              <span id="puzzleClearedBadge" class="cleared-tag" style="display:none;">★ 已蓋章認證</span>
+            </div>
+            <div class="puzzle-sub" id="puzzleSubtitle"></div>
+          </div>
+          <div class="puzzle-dots" id="puzzleDots" aria-label="題目選擇"></div>
+        </div>
+
+        <div class="board-stage" id="boardStage">
+          <div class="board-frame" id="boardFrame">
+            <div class="board-grid" id="boardGrid"></div>
+            <div class="placed-layer" id="placedLayer"></div>
+          </div>
+
+          <!-- Quick Action Bar when a placed piece on the board is tapped -->
+          <div class="board-quick-bar hidden" id="boardQuickBar">
+            <span id="selectedPieceLabel" style="font-size:13px;font-weight:800;padding:0 4px;">已選取</span>
+            <button class="btn-primary" id="btnRotatePlaced" style="padding:6px 12px;font-size:13px;">↻ 旋轉 90°</button>
+            <button class="btn-secondary" id="btnRemovePlaced" style="padding:6px 11px;font-size:13px;">↩ 放回盤中</button>
+          </div>
+        </div>
+
+        <div class="board-footer">
+          <div class="progress-pill">
+            <span>填滿進度：<strong id="fillCount">0 / 12</strong> 格</span>
+            <span>·</span>
+            <span>已放：<strong id="placedCount">0</strong> 塊</span>
+          </div>
+          <div class="footer-btns">
+            <button class="btn-secondary" id="btnUndo">↶ 復原</button>
+            <button class="btn-secondary" id="btnClearBoard">↺ 清空此題</button>
+            <button class="btn-primary" id="btnNextPuzzle">下一題 →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Piece Tray -->
+      <aside class="tray-column">
+        <div class="tray-header">
+          <div class="tray-title-row">
+            <span class="tray-title">零件盤</span>
+            <span class="tray-rule-badge">僅旋轉 90°・各限用 1 次</span>
+          </div>
+          <div class="tray-filters" id="trayFilters"></div>
+          <div class="tray-tip">點零件上的「↻」可旋轉，直接拖曳即可放入棋盤；拖出棋盤外可收回。</div>
+        </div>
+        <div class="tray-grid" id="trayGrid"></div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Floating Drag Ghost -->
+  <div class="drag-ghost" id="dragGhost"></div>
+
+  <!-- Win Stamp Modal -->
+  <div class="modal-backdrop" id="winModal">
+    <div class="modal-card stamp-modal-card">
+      <div class="stamp-seal">
+        <div class="seal-level" id="sealLevel">第一關</div>
+        <div class="seal-main" id="sealMain">蓋章認證 1</div>
+        <div class="seal-sub">★ 著色完成 ★</div>
+      </div>
+      <div id="winSummary" style="font-size:14.5px;color:var(--text-muted);font-weight:600;">
+        太棒了！你成功用連方塊拼滿了指定圖形！
+      </div>
+      <div class="stamp-modal-actions">
+        <button class="btn-secondary" id="btnWinStay">留在此題</button>
+        <button class="btn-primary" id="btnWinNext">挑戰下一題 →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stamp Book Modal -->
+  <div class="modal-backdrop" id="stampBookModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>🏆 機智連方塊・集章認證冊</h2>
+        <button class="btn-secondary" id="btnCloseStampBook">關閉</button>
+      </div>
+      <div class="modal-body">
+        <div id="stampBookContent"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding-top:12px;border-top:1px solid var(--border-soft);margin-top:6px;">
+          <span style="font-size:12.5px;color:var(--text-muted);">點選任一題目可直接跳轉；進度自動儲存在本機 iPad。</span>
+          <button class="btn-secondary" id="btnResetAll" style="color:var(--danger);border-color:#eccaca;">清除全部紀錄</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Piece Guide Modal -->
+  <div class="modal-backdrop" id="guideModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>🧩 認識連方塊零件（共 21 種）</h2>
+        <button class="btn-secondary" id="btnCloseGuide">關閉</button>
+      </div>
+      <div class="modal-body" id="guideContent"></div>
+    </div>
+  </div>
+
+  <!-- Teacher Portal Modal (Password Protected) -->
+  <div class="modal-backdrop" id="teacherModal">
+    <div class="modal-card teacher-modal-card">
+      <div class="modal-head">
+        <h2>🔑 教師專區</h2>
+        <button class="btn-secondary" id="btnCloseTeacher">關閉</button>
+      </div>
+
+      <!-- Locked View -->
+      <div class="modal-body" id="teacherLockedView">
+        <div class="pin-box">
+          <div class="pin-icon">🔒</div>
+          <h3>請輸入教師密碼</h3>
+          <p class="pin-hint">此頁面包含全部 16 題彩色參考解答與課堂設定，僅供教師使用。</p>
+          <form id="teacherPinForm" class="pin-form">
+            <input type="password" id="teacherPinInput" class="pin-input" inputmode="numeric" autocomplete="off" placeholder="請輸入密碼" />
+            <button type="submit" class="btn-primary">解鎖進入</button>
+          </form>
+          <div id="teacherPinError" class="pin-error"></div>
+        </div>
+      </div>
+
+      <!-- Unlocked View -->
+      <div class="modal-body teacher-unlocked-body" id="teacherUnlockedView" style="display:none;">
+        <div class="teacher-toolbar">
+          <div class="teacher-subtabs">
+            <button class="filter-chip active" id="tabTeacherSolutions">📖 全部參考解答（16 題）</button>
+            <button class="filter-chip" id="tabTeacherSettings">⚙️ 密碼與課堂設定</button>
+          </div>
+          <button class="btn-secondary" id="btnLockTeacher" style="font-size:12.5px;padding:5px 10px;">🔒 鎖定並關閉</button>
+        </div>
+
+        <!-- Tab 1: Reference Solutions -->
+        <div id="teacherSolutionsPane">
+          <div class="solution-level-filter" id="solutionLevelFilter"></div>
+          <div id="solutionsContainer"></div>
+        </div>
+
+        <!-- Tab 2: Settings -->
+        <div id="teacherSettingsPane" style="display:none;">
+          <div class="setting-card">
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">🔓 課堂示範模式（暫時解鎖全關卡）</div>
+                <div class="setting-desc">開啟後可自由切換第一～三關進行投影教學；關閉即恢復「需全破本關才解鎖下一關」的學生模式。</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="chkTeacherUnlockAll" />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="setting-card">
+            <div class="setting-title">🔐 更改教師專區密碼</div>
+            <div class="setting-desc">新密碼會儲存在這台裝置中（建議設定 4～8 位數字或英數）。</div>
+            <form id="changePinForm" class="change-pin-form">
+              <input type="password" id="newPinInput" class="pin-input" autocomplete="off" placeholder="輸入新密碼（至少 4 碼）" />
+              <input type="password" id="confirmPinInput" class="pin-input" autocomplete="off" placeholder="再次確認新密碼" />
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="submit" class="btn-primary">儲存新密碼</button>
+                <button type="button" class="btn-secondary" id="btnResetPin">重設為預設密碼</button>
+              </div>
+            </form>
+            <div id="changePinMsg" class="pin-msg"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Banner -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="./data.js"></script>
+  <script src="./solutions.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <rect width="192" height="192" rx="40" fill="#f9f5ec"/>
+  <rect x="20" y="20" width="152" height="152" rx="28" fill="#eee5d5" stroke="#d9cbb3" stroke-width="6"/>
+  <!-- L-piece in terracotta -->
+  <rect x="44" y="44" width="32" height="32" rx="7" fill="#d96b43"/>
+  <rect x="44" y="80" width="32" height="32" rx="7" fill="#d96b43"/>
+  <rect x="44" y="116" width="32" height="32" rx="7" fill="#d96b43"/>
+  <rect x="80" y="116" width="32" height="32" rx="7" fill="#d96b43"/>
+  <!-- O-piece in sage green -->
+  <rect x="80" y="44" width="32" height="32" rx="7" fill="#6ba368"/>
+  <rect x="116" y="44" width="32" height="32" rx="7" fill="#6ba368"/>
+  <rect x="80" y="80" width="32" height="32" rx="7" fill="#6ba368"/>
+  <rect x="116" y="80" width="32" height="32" rx="7" fill="#6ba368"/>
+  <!-- Small accent block in steel blue -->
+  <rect x="116" y="116" width="32" height="32" rx="7" fill="#5b82b8"/>
+</svg>
