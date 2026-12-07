@@ -66,7 +66,7 @@ const App = {
   hintTimer: null,           // 倒數計時器
   teacherHintLimit: 3,       // 教師設定：每人每場可用提示次數（-1=無限, 0=停用）
   teacherHintDelaySec: 60,   // 教師設定：未落子幾秒才解鎖提示
-  teacherPin: '1234',        // 教師專區密碼（預設 1234，可於專區修改）
+  teacherPin: 'thjh1234',    // 教師專區密碼（預設 thjh1234，可於專區修改）
   viewingColor: 'blue',
   selectedPieceId: null,
   selectedCells: null,

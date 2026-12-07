@@ -1,7 +1,7 @@
 // 機智連方塊 — 零件庫與全 16 題關卡資料（已全數驗證僅旋轉、不重複即有解）
 
 // 教師專區預設密碼（老師可直接在網頁的「教師專區 → 密碼與課堂設定」中更改，或直接修改此處預設值）
-const DEFAULT_TEACHER_PIN = '1234';
+const DEFAULT_TEACHER_PIN = 'thjh1234';
 
 const PIECE_DEFS = [
   // 一連方塊 (1)

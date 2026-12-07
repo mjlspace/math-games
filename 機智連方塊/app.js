@@ -18,7 +18,7 @@
     gap: 2,
     cleared: {},   // puzzleId -> { placed, timestamp }
     drafts: {},    // puzzleId -> placed
-    teacherPin: typeof DEFAULT_TEACHER_PIN !== 'undefined' ? DEFAULT_TEACHER_PIN : '1234',
+    teacherPin: typeof DEFAULT_TEACHER_PIN !== 'undefined' ? DEFAULT_TEACHER_PIN : 'thjh1234',
     teacherUnlockAll: false,
     teacherUnlockedSession: false,
     teacherSolFilter: 'all',
@@ -1231,7 +1231,7 @@
   });
 
   $('btnResetPin').addEventListener('click', () => {
-    state.teacherPin = typeof DEFAULT_TEACHER_PIN !== 'undefined' ? DEFAULT_TEACHER_PIN : '1234';
+    state.teacherPin = typeof DEFAULT_TEACHER_PIN !== 'undefined' ? DEFAULT_TEACHER_PIN : 'thjh1234';
     saveStorage();
     const msg = $('changePinMsg');
     msg.className = 'pin-msg';

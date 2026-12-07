@@ -323,7 +323,7 @@
         <div id="teacher-lock-view" class="teacher-lock-view">
           <p class="modal-desc">請輸入教師密碼以開啟課堂工具與設定：</p>
           <div class="pin-row">
-            <input id="teacher-pin-input" type="password" inputmode="numeric" maxlength="12" placeholder="請輸入密碼" autocomplete="off" />
+            <input id="teacher-pin-input" type="password" maxlength="20" placeholder="請輸入密碼" autocomplete="off" />
             <button id="btn-teacher-unlock" class="primary-btn" type="button">解鎖</button>
           </div>
           <p id="teacher-pin-error" class="error-text hidden">密碼錯誤，請再試一次。</p>
@@ -360,7 +360,7 @@
           <div class="teacher-section">
             <h4>🔑 變更教師密碼</h4>
             <div class="pin-row">
-              <input id="teacher-new-pin" type="password" inputmode="numeric" maxlength="12" placeholder="輸入新密碼（至少 4 碼）" autocomplete="off" />
+              <input id="teacher-new-pin" type="password" maxlength="20" placeholder="輸入新密碼（至少 4 碼）" autocomplete="off" />
               <button id="btn-change-pin" class="pill-btn" type="button">更新密碼</button>
             </div>
             <p id="teacher-pin-msg" class="sub-hint"></p>

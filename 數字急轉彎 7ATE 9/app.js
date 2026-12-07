@@ -6,8 +6,8 @@
   const E = window.SevenAteNineEngine;
 
   const STORAGE_PROGRESS_KEY = 'mathgames_7ate9_progress_v1';
-  const STORAGE_TEACHER_PIN_KEY = 'mathgames_7ate9_teacher_pin_v1';
-  const DEFAULT_TEACHER_PIN = '1234';
+  const STORAGE_TEACHER_PIN_KEY = 'mathgames_7ate9_teacher_pin_v2';
+  const DEFAULT_TEACHER_PIN = 'thjh1234';
 
   // -------------------- 狀態 --------------------
   let progress = loadProgress();
