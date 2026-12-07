@@ -7,6 +7,7 @@
 | 遊戲名稱 | 資料夾 | 線上連結 |
 | :--- | :--- | :--- |
 | **機智連方塊** | [`機智連方塊/`](./機智連方塊/) | https://mjlspace.github.io/math-games/機智連方塊/ |
+| **格格不入** | [`格格不入/`](./格格不入/) | https://mjlspace.github.io/math-games/格格不入/ |
 
 ## 總入口首頁
 - https://mjlspace.github.io/math-games/
