@@ -31,7 +31,7 @@
   - 內含「全部題目彩色參考解答」與「課堂示範模式（暫時解鎖全關卡）」開關；關閉視窗即自動重新上鎖。
 
 ## 5. 預設 GitHub 與部署設定
-- **GitHub 帳號**：個人帳號 `mjlspace`（`chienchang.k@gmail.com`）
+- **GitHub 帳號**：個人帳號 `mjlspace`
 - **預設倉庫**：`https://github.com/mjlspace/math-games`（分支：`main`，Public）
 - **預設部署平台**：**GitHub Pages**
   - 總入口首頁：`https://mjlspace.github.io/math-games/`
