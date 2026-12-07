@@ -7,7 +7,7 @@
 
 ## 1. 專案結構與存放規範
 - **子資料夾規則**：每個新遊戲獨立建立一個資料夾（例如 `機智連方塊/`）。
-- **入口整合與課堂開放控制**：新增遊戲完成後，同步更新根目錄的 [index.html](./index.html)（加入 `GAMES` 清單，新遊戲預設 `defaultLocked: true`，由首頁每日自動產生動態隨機 4 碼密語，並內建離線大屏 QR Code 彈窗與自動解鎖鑰匙連結）與 [README.md](./README.md)（更新清單與連結）。
+- **入口整合與課堂開放控制**：新增遊戲完成後，同步更新根目錄的 [index.html](./index.html)（加入 `GAMES` 清單，**所有遊戲——包含既有與未來新增遊戲——一律預設上鎖 `defaultLocked: true`**，由首頁每日自動產生動態隨機 4 碼密語，並內建離線大屏 QR Code 彈窗與自動解鎖鑰匙連結）與 [README.md](./README.md)（更新清單與連結）。
 
 ## 2. 技術架構與裝置體驗
 - **型態**：純前端輕量靜態網頁（HTML / CSS / Vanilla JS，零外部 CDN 依賴）＋ **PWA 離線快取**（`manifest.json`、`sw.js`、`icon.svg`）。
