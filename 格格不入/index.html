@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="格格不入" />
+  <meta name="theme-color" content="#f9f5ec" />
+  <title>格格不入 Blokus｜數學策略桌遊</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Navigation Bar -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <div class="brand-logo" aria-hidden="true">
+          <span class="c-blue"></span>
+          <span class="c-yellow"></span>
+          <span class="c-green"></span>
+          <span class="c-red"></span>
+        </div>
+        <div class="brand-text">
+          <h1 class="brand-title">格格不入</h1>
+          <span class="mode-badge" id="modeBadge">4人 · 20×20</span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button class="icon-btn hint-locked" id="btnHints" title="思考滿指定時間後即可解鎖本回合角點提示">🔒 提示 60s</button>
+        <button class="icon-btn" id="btnSound" title="開關音效">🔊 音效</button>
+        <button class="icon-btn" id="btnRules" title="查看遊戲規則">📖 規則</button>
+        <button class="icon-btn" id="btnTeacher" title="教師專區（需密碼）">🔑 教師</button>
+        <button class="icon-btn primary-btn" id="btnNewGame" title="開啟新局設定">🎮 新局</button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Left: Board & Players -->
+      <section class="board-column">
+        <!-- Players Scoreboard Strip -->
+        <div class="scoreboard-strip" id="scoreboardStrip"></div>
+
+        <!-- Game Over Re-open Banner (shown when user inspects final board) -->
+        <div class="gameover-banner hidden" id="gameoverBanner">
+          <span id="gameoverBannerText">🏆 遊戲結束！</span>
+          <div class="banner-actions">
+            <button class="btn-secondary btn-sm" id="btnShowResultAgain">查看排名</button>
+            <button class="btn-primary btn-sm" id="btnBannerNewGame">再玩一局</button>
+          </div>
+        </div>
+
+        <!-- Board Stage -->
+        <div class="board-stage" id="boardStage">
+          <div class="board-frame" id="boardFrame">
+            <div class="board-grid" id="boardGrid" role="grid" aria-label="格格不入棋盤"></div>
+          </div>
+
+          <!-- Touch / Staged Placement Quick Bar -->
+          <div class="stage-bar hidden" id="stageBar">
+            <span class="stage-status" id="stageStatus">微調位置後點確認</span>
+            <div class="stage-btns">
+              <button class="stage-btn" id="btnStageCCW" title="逆時針旋轉">↺</button>
+              <button class="stage-btn" id="btnStageCW" title="順時針旋轉">↻</button>
+              <button class="stage-btn" id="btnStageFlip" title="水平翻轉">⇄</button>
+              <button class="stage-btn confirm" id="btnStageConfirm">✓ 放這裡</button>
+              <button class="stage-btn cancel" id="btnStageCancel" title="取消預覽">✕</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Feedback & Controls -->
+        <div class="board-footer">
+          <div class="status-pill" id="statusPill">
+            <span class="turn-dot" id="turnDot"></span>
+            <span id="statusText">輪到 玩家 1（藍色），請選擇方塊</span>
+          </div>
+          <div class="footer-btns">
+            <button class="btn-secondary" id="btnUndo" title="復原上一手 (Z)">↶ 復原</button>
+            <button class="btn-secondary" id="btnPass" title="放棄此顏色本局後續行動">⏭ 跳過</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Piece Tray & Transform Controls -->
+      <aside class="tray-column">
+        <!-- Color Inspector Tabs -->
+        <div class="tray-color-tabs" id="trayColorTabs"></div>
+
+        <!-- Active Piece Transform Bar -->
+        <div class="transform-bar">
+          <div class="selected-info">
+            <span class="selected-name" id="selectedPieceName">請點選下方方塊</span>
+            <span class="selected-meta" id="selectedPieceMeta">剩 21 枚 · 89 格</span>
+          </div>
+          <div class="transform-btns">
+            <button class="tool-btn" id="btnRotateCCW" title="逆時針旋轉 (E)">↺ 左轉</button>
+            <button class="tool-btn" id="btnRotateCW" title="順時針旋轉 (R)">↻ 右轉</button>
+            <button class="tool-btn" id="btnFlip" title="水平翻轉 (F)">⇄ 翻轉</button>
+          </div>
+        </div>
+
+        <!-- Pieces Grid -->
+        <div class="tray-scroll" id="trayScroll">
+          <div class="piece-grid" id="pieceGrid"></div>
+        </div>
+
+        <div class="tray-tip">
+          電腦：滑鼠移動預覽、點擊放置，<strong>R</strong> 旋轉 / <strong>F</strong> 翻轉 / 右鍵旋轉<br/>
+          平板：點選方塊後點棋盤，可拖曳微調再點 <strong>✓ 放這裡</strong>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Floating Toast -->
+  <div class="toast hidden" id="toast"></div>
+
+  <!-- Setup / New Game Modal -->
+  <div class="modal-backdrop hidden" id="setupModal" role="dialog" aria-modal="true" aria-labelledby="setupTitle">
+    <div class="modal-card modal-setup">
+      <div class="modal-header">
+        <h2 id="setupTitle">🎮 開啟新局設定</h2>
+        <button class="close-btn" id="btnCloseSetup" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body">
+        <!-- Quick Presets -->
+        <div class="setup-section">
+          <div class="section-label">⚡ 快速開局</div>
+          <div class="preset-grid">
+            <button class="preset-btn" data-preset="solo-4p">🤖 單人挑戰 3 AI<small>20×20 標準局</small></button>
+            <button class="preset-btn" data-preset="duo-ai">⚡ 2人快速 1v1 AI<small>14×14 輕快局</small></button>
+            <button class="preset-btn" data-preset="local-4p">👨‍👩‍👧‍👦 4人同機對戰<small>20×20 每人1色</small></button>
+            <button class="preset-btn" data-preset="local-2p-duo">👥 2人快速同機<small>14×14 每人1色</small></button>
+          </div>
+        </div>
+
+        <!-- Mode Tabs -->
+        <div class="setup-section">
+          <div class="section-label">棋盤與人數模式</div>
+          <div class="mode-selector" id="modeSelector">
+            <button class="mode-opt active" data-mode="4p">4 人標準<small>20×20</small></button>
+            <button class="mode-opt" data-mode="3p">3 人標準<small>20×20+中立色</small></button>
+            <button class="mode-opt" data-mode="2p-classic">2 人雙色<small>20×20 各2色</small></button>
+            <button class="mode-opt" data-mode="2p-duo">2 人快速<small>14×14 ★開局</small></button>
+          </div>
+          <p class="mode-desc" id="setupModeDesc"></p>
+        </div>
+
+        <!-- Player Config Rows -->
+        <div class="setup-section">
+          <div class="section-label">玩家與 AI 設定</div>
+          <div class="player-config-list" id="playerConfigList"></div>
+        </div>
+
+        <!-- Teacher Hint Rules Summary (Read-only for students) -->
+        <div class="setup-section">
+          <div class="hint-rule-readonly" id="setupHintSummary">
+            <span>🎓 課堂提示規則：<strong id="setupHintSummaryText">每人 3 次 · 思考 60 秒解鎖</strong></span>
+            <button type="button" class="link-btn" id="btnOpenTeacherFromSetup">🔑 教師修改</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" id="btnCancelSetup">取消</button>
+        <button class="btn-primary btn-lg" id="btnStartGame">開始遊戲 →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rules Modal -->
+  <div class="modal-backdrop hidden" id="rulesModal" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+    <div class="modal-card modal-rules">
+      <div class="modal-header">
+        <h2 id="rulesTitle">📖 格格不入（Blokus）玩法規則</h2>
+        <button class="close-btn" id="btnCloseRules" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body rules-content">
+        <div class="rule-block">
+          <h3>🎯 遊戲目標</h3>
+          <p>將手中 <strong>21 枚</strong>（共 89 格）不同形狀的方塊盡量全部放進棋盤中。當所有顏色都無法再放置時遊戲結束，<strong>手上剩餘總格數越少的玩家獲勝！</strong></p>
+        </div>
+        <div class="rule-block">
+          <h3>📐 三大擺放鐵則</h3>
+          <ul>
+            <li><strong>第一枚方塊</strong>：標準 20×20 棋盤必須覆蓋<strong>任一個棋盤角落</strong>；14×14 兩人快速局必須覆蓋棋盤上的 <strong>★ 起點</strong>。</li>
+            <li><strong>角對角相連</strong>：之後每枚方塊必須與「自己顏色」已放方塊<strong>至少有一個角相連</strong>。</li>
+            <li><strong>不可同色共邊</strong>：絕對不可以與「自己顏色」的方塊<strong>邊線相接</strong>（與其他顏色接觸則完全沒有限制）。</li>
+          </ul>
+        </div>
+        <div class="rule-block">
+          <h3>👥 四種對戰模式</h3>
+          <ul>
+            <li><strong>4 人標準（20×20）</strong>：每人各控制 1 種顏色。</li>
+            <li><strong>3 人標準（20×20）</strong>：每人各控制 1 種顏色，剩下的<strong>黃色</strong>由 3 位玩家輪流擺放（黃色不計入個人分數）。</li>
+            <li><strong>2 人雙色（20×20）</strong>：每人控制 2 種顏色（藍+紅 vs 黃+綠）輪流擺放，最後合計兩色剩餘格數。</li>
+            <li><strong>2 人快速（14×14）</strong>：縮小版棋盤，每人 1 色，從兩個 ★ 起點開戰，節奏更快！</li>
+          </ul>
+        </div>
+        <div class="rule-block">
+          <h3>✨ 角點提示與自動裁判</h3>
+          <p>系統會在每回合自動檢查是否還有合法步，若確定無路可走會自動跳過。為鼓勵動腦觀察，每回合須思考滿指定時間（預設 <strong>1 分鐘</strong>）未落子時，上方 <strong>💡 角點提示</strong> 按鈕才會解鎖，並可由老師在「新局設定」調整每場可用次數與等待秒數！</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-primary" id="btnOkRules">我知道了！</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Teacher Portal Modal (PIN-Locked) -->
+  <div class="modal-backdrop hidden" id="teacherModal" role="dialog" aria-modal="true" aria-labelledby="teacherTitle">
+    <div class="modal-card modal-teacher">
+      <div class="modal-header">
+        <h2 id="teacherTitle">🔑 教師專區</h2>
+        <button class="close-btn" id="btnCloseTeacher" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body">
+        <!-- Locked View -->
+        <div id="teacherLockedView" class="teacher-locked-view">
+          <p class="teacher-desc">請輸入教師密碼以設定「角點提示次數」與「解鎖等待時間」（預設密碼：<code>1234</code>）。</p>
+          <div class="pin-row">
+            <input type="password" id="teacherPinInput" class="cfg-name-input" inputmode="numeric" maxlength="12" placeholder="請輸入教師密碼" />
+            <button type="button" class="btn-primary" id="btnUnlockTeacher">解鎖</button>
+          </div>
+          <p class="pin-error hidden" id="teacherPinError"></p>
+        </div>
+
+        <!-- Unlocked View -->
+        <div id="teacherUnlockedView" class="teacher-unlocked-view hidden">
+          <div class="setup-section">
+            <div class="section-label">🎓 角點提示規則設定</div>
+            <div class="teacher-hint-grid">
+              <label class="hint-cfg-item">
+                <span>每人每場提示次數</span>
+                <select class="cfg-type-select" id="selectHintLimit">
+                  <option value="0">🚫 0 次（完全停用）</option>
+                  <option value="1">1 次</option>
+                  <option value="2">2 次</option>
+                  <option value="3">3 次（預設）</option>
+                  <option value="5">5 次</option>
+                  <option value="-1">♾️ 無限次</option>
+                </select>
+              </label>
+              <label class="hint-cfg-item">
+                <span>未落子多久才解鎖</span>
+                <select class="cfg-type-select" id="selectHintDelay">
+                  <option value="60">60 秒（1 分鐘）</option>
+                  <option value="30">30 秒</option>
+                  <option value="15">15 秒</option>
+                  <option value="0">0 秒（隨時可點）</option>
+                </select>
+              </label>
+            </div>
+            <button type="button" class="btn-primary" id="btnSaveTeacherRules">💾 儲存並套用到本局與新局</button>
+          </div>
+
+          <hr class="modal-divider" />
+
+          <div class="setup-section">
+            <div class="section-label">🔐 修改教師密碼</div>
+            <div class="pin-row">
+              <input type="password" id="newTeacherPinInput" class="cfg-name-input" inputmode="numeric" maxlength="12" placeholder="輸入新密碼（至少 4 碼）" />
+              <button type="button" class="btn-secondary" id="btnSaveNewPin">更新密碼</button>
+            </div>
+            <p class="pin-ok hidden" id="teacherPinSavedMsg"></p>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" id="btnDoneTeacher">關閉並上鎖</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Modal -->
+  <div class="modal-backdrop hidden" id="resultModal" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+    <div class="modal-card modal-result">
+      <div class="modal-header">
+        <h2 id="resultTitle">🏆 對局結算</h2>
+        <button class="close-btn" id="btnCloseResult" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="winner-banner" id="winnerBanner"></div>
+        <div class="ranking-list" id="rankingList"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" id="btnInspectBoard">👀 檢視最終棋盤</button>
+        <button class="btn-primary" id="btnPlayAgain">🔄 再玩一局</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./pieces.js"></script>
+  <script src="./engine.js"></script>
+  <script src="./ai.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

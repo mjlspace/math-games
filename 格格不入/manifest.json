@@ -1,0 +1,18 @@
+{
+  "name": "格格不入 Blokus｜數學策略桌遊",
+  "short_name": "格格不入",
+  "description": "專為 iPad 與桌機設計的格格不入（Blokus）策略桌遊，支援 2/3/4 人對戰、14×14 兩人快速局與智慧 AI 對手。",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f9f5ec",
+  "theme_color": "#f9f5ec",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

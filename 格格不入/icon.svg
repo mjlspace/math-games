@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="28" fill="#f9f5ec"/>
+  <rect x="10" y="10" width="108" height="108" rx="20" fill="#ffffff" stroke="#d9cbb3" stroke-width="4"/>
+  <!-- Blue corner piece -->
+  <rect x="22" y="22" width="24" height="24" rx="5" fill="#2e7dd1"/>
+  <rect x="48" y="22" width="24" height="24" rx="5" fill="#2e7dd1"/>
+  <rect x="22" y="48" width="24" height="24" rx="5" fill="#2e7dd1"/>
+  <!-- Yellow corner piece -->
+  <rect x="82" y="22" width="24" height="24" rx="5" fill="#e5a918"/>
+  <rect x="82" y="48" width="24" height="24" rx="5" fill="#e5a918"/>
+  <!-- Red diagonal piece -->
+  <rect x="52" y="52" width="24" height="24" rx="5" fill="#dc4a4a"/>
+  <rect x="52" y="78" width="24" height="24" rx="5" fill="#dc4a4a"/>
+  <rect x="78" y="78" width="24" height="24" rx="5" fill="#dc4a4a"/>
+  <!-- Green corner piece -->
+  <rect x="22" y="82" width="24" height="24" rx="5" fill="#2f9e66"/>
+</svg>
