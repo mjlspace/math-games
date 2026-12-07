@@ -8,6 +8,7 @@
 | :--- | :--- | :--- |
 | **機智連方塊** | [`機智連方塊/`](./機智連方塊/) | https://mjlspace.github.io/math-games/機智連方塊/ |
 | **格格不入** | [`格格不入/`](./格格不入/) | https://mjlspace.github.io/math-games/格格不入/ |
+| **數字急轉彎 7 ATE 9** | [`數字急轉彎 7ATE 9/`](./數字急轉彎%207ATE%209/) | https://mjlspace.github.io/math-games/數字急轉彎%207ATE%209/ |
 
 ## 總入口首頁
 - https://mjlspace.github.io/math-games/
