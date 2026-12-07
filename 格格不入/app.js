@@ -413,7 +413,7 @@ const App = {
     const entered = (this.dom.teacherPinInput.value || '').trim();
     if (entered !== this.teacherPin) {
       SoundFX.error();
-      this.dom.teacherPinError.textContent = '密碼錯誤，請再試一次（預設為 1234）';
+      this.dom.teacherPinError.textContent = '密碼錯誤，請再試一次。';
       this.dom.teacherPinError.classList.remove('hidden');
       this.dom.teacherPinInput.select();
       return;
