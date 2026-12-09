@@ -76,6 +76,8 @@ const App = {
   // 觸控 / 暫存預覽座標（顯示確認列）
   stagedPos: null,  // { baseR, baseC }
   activeTouchPointerId: null,
+  touchStartClient: null,
+  touchDragged: false,
 
   // AI 排程控制
   aiTimer: null,
@@ -137,6 +139,7 @@ const App = {
       btnStageFlip: document.getElementById('btnStageFlip'),
       btnStageConfirm: document.getElementById('btnStageConfirm'),
       btnStageCancel: document.getElementById('btnStageCancel'),
+      boardFooter: document.getElementById('boardFooter'),
 
       turnDot: document.getElementById('turnDot'),
       statusText: document.getElementById('statusText'),
@@ -1037,13 +1040,13 @@ const App = {
   },
 
   /* ===================== 棋盤指標互動（桌機滑鼠 + iPad 觸控） ===================== */
-  _getCellFromPoint(clientX, clientY) {
+  _getCellFromPoint(clientX, clientY, { allowClampOutside = false, rowOffset = 0 } = {}) {
     const rect = this.dom.boardGrid.getBoundingClientRect();
     const x = clientX - rect.left;
     const y = clientY - rect.top;
-    if (x < 0 || y < 0 || x >= rect.width || y >= rect.height) return null;
+    if (!allowClampOutside && (x < 0 || y < 0 || x >= rect.width || y >= rect.height)) return null;
     const c = Math.floor((x / rect.width) * this.engine.boardSize);
-    const r = Math.floor((y / rect.height) * this.engine.boardSize);
+    const r = Math.floor((y / rect.height) * this.engine.boardSize + rowOffset);
     return {
       r: Math.max(0, Math.min(this.engine.boardSize - 1, r)),
       c: Math.max(0, Math.min(this.engine.boardSize - 1, c))
@@ -1072,10 +1075,17 @@ const App = {
       this._updatePreviewOverlay();
     } else if (this.activeTouchPointerId === e.pointerId) {
       e.preventDefault();
-      const cell = this._getCellFromPoint(e.clientX, e.clientY);
+      if (!this.touchDragged && this.touchStartClient) {
+        const dist = Math.hypot(e.clientX - this.touchStartClient.x, e.clientY - this.touchStartClient.y);
+        if (dist > 10) this.touchDragged = true;
+      }
+      // 拖曳時以連續座標往上偏移 1 格（允許滑至棋盤底邊外一點點，確保最底排與下角落都能順暢對齊）
+      const cell = this._getCellFromPoint(e.clientX, e.clientY, {
+        allowClampOutside: true,
+        rowOffset: this.touchDragged ? -1 : 0
+      });
       if (cell) {
-        // 觸控拖曳時往上偏移 1 格，避免手指擋住方塊
-        this.stagedPos = this._centerToBase(Math.max(0, cell.r - 1), cell.c, this.selectedCells);
+        this.stagedPos = this._centerToBase(cell.r, cell.c, this.selectedCells);
         this._updatePreviewOverlay();
       }
     }
@@ -1098,11 +1108,13 @@ const App = {
       const pos = this._centerToBase(cell.r, cell.c, this.selectedCells);
       this._attemptPlace(pos.baseR, pos.baseC);
     } else {
-      // 平板/觸控：啟動暫存預覽並可拖曳微調
+      // 平板/手機觸控：單點直接對準點擊格（不強制上移，方便點擊最底排與角落）；拖曳時才啟動上移防遮擋
       e.preventDefault();
       this.activeTouchPointerId = e.pointerId;
+      this.touchStartClient = { x: e.clientX, y: e.clientY };
+      this.touchDragged = false;
       this.dom.boardGrid.setPointerCapture(e.pointerId);
-      this.stagedPos = this._centerToBase(Math.max(0, cell.r - 1), cell.c, this.selectedCells);
+      this.stagedPos = this._centerToBase(cell.r, cell.c, this.selectedCells);
       this._updatePreviewOverlay();
     }
   },
@@ -1110,6 +1122,8 @@ const App = {
   _onBoardPointerUp(e) {
     if (this.activeTouchPointerId === e.pointerId) {
       this.activeTouchPointerId = null;
+      this.touchStartClient = null;
+      this.touchDragged = false;
     }
   },
 
@@ -1128,6 +1142,7 @@ const App = {
     const pos = this.stagedPos || this.hoverPos;
     if (!pos || !this.selectedCells || this.engine.gameOver || !this._isHumanTurn()) {
       this.dom.stageBar.classList.add('hidden');
+      if (this.dom.boardFooter) this.dom.boardFooter.classList.remove('hidden');
       return;
     }
 
@@ -1146,12 +1161,13 @@ const App = {
       }
     }
 
-    // 觸控暫存模式顯示確認浮動列
+    // 觸控暫存模式：在棋盤正下方顯示確認操作列（取代狀態列，完全不遮擋棋盤）
     if (this.stagedPos) {
       this.dom.stageBar.classList.remove('hidden');
+      if (this.dom.boardFooter) this.dom.boardFooter.classList.add('hidden');
       this.dom.btnStageConfirm.disabled = !check.valid;
       if (check.valid) {
-        this.dom.stageStatus.textContent = '位置合法！可點確認放置';
+        this.dom.stageStatus.textContent = '✓ 位置合法';
         this.dom.stageStatus.classList.remove('invalid');
       } else {
         this.dom.stageStatus.textContent = check.reason;
@@ -1159,6 +1175,7 @@ const App = {
       }
     } else {
       this.dom.stageBar.classList.add('hidden');
+      if (this.dom.boardFooter) this.dom.boardFooter.classList.remove('hidden');
     }
   },
 

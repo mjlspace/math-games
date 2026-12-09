@@ -430,30 +430,29 @@ html, body {
   z-index: 3;
 }
 
-/* Touch / Staged Quick Placement Bar */
+/* Touch / Staged Quick Placement Bar (sits cleanly below board, never overlaps grid) */
 .stage-bar {
-  position: absolute;
-  bottom: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: rgba(255, 253, 248, 0.96);
+  flex: 0 0 auto;
+  background: #fffdf8;
   border: 2px solid var(--accent);
-  border-radius: 14px;
-  padding: 6px 10px;
+  border-radius: 12px;
+  padding: 5px 8px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  box-shadow: 0 8px 24px rgba(59, 49, 40, 0.22);
-  z-index: 15;
-  max-width: 96%;
-  flex-wrap: wrap;
-  justify-content: center;
+  justify-content: space-between;
+  gap: 6px;
+  box-shadow: 0 3px 10px rgba(217, 107, 67, 0.14);
 }
 .stage-status {
-  font-size: 12.5px;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
   font-weight: 800;
   color: var(--text-main);
-  padding: 0 4px;
+  padding: 0 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .stage-status.invalid {
   color: var(--danger);
@@ -461,25 +460,28 @@ html, body {
 .stage-btns {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
+  flex-shrink: 0;
 }
 .stage-btn {
   border: 1.5px solid var(--border-soft);
   background: #fff;
   color: var(--text-main);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 800;
-  padding: 6px 11px;
-  border-radius: 9px;
+  padding: 5px 9px;
+  border-radius: 8px;
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .stage-btn:active { transform: scale(0.95); }
 .stage-btn.confirm {
   background: var(--success);
   border-color: var(--success);
   color: #fff;
-  font-size: 13.5px;
-  padding: 6px 13px;
+  font-size: 12.5px;
+  padding: 5px 10px;
 }
 .stage-btn.confirm:disabled {
   background: #b8c9be;
@@ -488,7 +490,8 @@ html, body {
 }
 .stage-btn.cancel {
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: 12.5px;
+  padding: 5px 8px;
 }
 
 /* Board Footer */

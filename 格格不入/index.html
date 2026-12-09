@@ -60,22 +60,22 @@
           <div class="board-frame" id="boardFrame">
             <div class="board-grid" id="boardGrid" role="grid" aria-label="格格不入棋盤"></div>
           </div>
+        </div>
 
-          <!-- Touch / Staged Placement Quick Bar -->
-          <div class="stage-bar hidden" id="stageBar">
-            <span class="stage-status" id="stageStatus">微調位置後點確認</span>
-            <div class="stage-btns">
-              <button class="stage-btn" id="btnStageCCW" title="逆時針旋轉">↺</button>
-              <button class="stage-btn" id="btnStageCW" title="順時針旋轉">↻</button>
-              <button class="stage-btn" id="btnStageFlip" title="水平翻轉">⇄</button>
-              <button class="stage-btn confirm" id="btnStageConfirm">✓ 放這裡</button>
-              <button class="stage-btn cancel" id="btnStageCancel" title="取消預覽">✕</button>
-            </div>
+        <!-- Touch / Staged Placement Quick Bar (replaces board-footer when staging, never covers board) -->
+        <div class="stage-bar hidden" id="stageBar">
+          <span class="stage-status" id="stageStatus">微調位置後點確認</span>
+          <div class="stage-btns">
+            <button class="stage-btn" id="btnStageCCW" title="逆時針旋轉">↺</button>
+            <button class="stage-btn" id="btnStageCW" title="順時針旋轉">↻</button>
+            <button class="stage-btn" id="btnStageFlip" title="水平翻轉">⇄</button>
+            <button class="stage-btn confirm" id="btnStageConfirm">✓ 放這裡</button>
+            <button class="stage-btn cancel" id="btnStageCancel" title="取消預覽">✕</button>
           </div>
         </div>
 
         <!-- Bottom Feedback & Controls -->
-        <div class="board-footer">
+        <div class="board-footer" id="boardFooter">
           <div class="status-pill" id="statusPill">
             <span class="turn-dot" id="turnDot"></span>
             <span id="statusText">輪到 玩家 1（藍色），請選擇方塊</span>
