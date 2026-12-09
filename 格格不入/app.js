@@ -1021,17 +1021,18 @@ const App = {
     else if (action === 'ccw') this.selectedCells = rotateCellsCCW(this.selectedCells);
     else if (action === 'flip') this.selectedCells = flipCellsH(this.selectedCells);
 
-    // 保持中心點大致不漂移
+    // 保持中心點大致不漂移，並自動貼齊棋盤邊界不超出
     const newBounds = getCellsBounds(this.selectedCells);
+    const size = this.engine.boardSize;
     const dR = Math.round((oldBounds.rows - newBounds.rows) / 2);
     const dC = Math.round((oldBounds.cols - newBounds.cols) / 2);
     if (this.stagedPos) {
-      this.stagedPos.baseR += dR;
-      this.stagedPos.baseC += dC;
+      this.stagedPos.baseR = Math.max(0, Math.min(size - newBounds.rows, this.stagedPos.baseR + dR));
+      this.stagedPos.baseC = Math.max(0, Math.min(size - newBounds.cols, this.stagedPos.baseC + dC));
     }
     if (this.hoverPos) {
-      this.hoverPos.baseR += dR;
-      this.hoverPos.baseC += dC;
+      this.hoverPos.baseR = Math.max(0, Math.min(size - newBounds.rows, this.hoverPos.baseR + dR));
+      this.hoverPos.baseC = Math.max(0, Math.min(size - newBounds.cols, this.hoverPos.baseC + dC));
     }
 
     SoundFX.click();
@@ -1040,24 +1041,43 @@ const App = {
   },
 
   /* ===================== 棋盤指標互動（桌機滑鼠 + iPad 觸控） ===================== */
-  _getCellFromPoint(clientX, clientY, { allowClampOutside = false, rowOffset = 0 } = {}) {
+  _getCellFromPoint(clientX, clientY, { allowClampOutside = false, touchDrag = false } = {}) {
     const rect = this.dom.boardGrid.getBoundingClientRect();
     const x = clientX - rect.left;
     const y = clientY - rect.top;
     if (!allowClampOutside && (x < 0 || y < 0 || x >= rect.width || y >= rect.height)) return null;
-    const c = Math.floor((x / rect.width) * this.engine.boardSize);
-    const r = Math.floor((y / rect.height) * this.engine.boardSize + rowOffset);
+
+    const size = this.engine.boardSize;
+    const rawC = (x / rect.width) * size;
+    const rawR = (y / rect.height) * size;
+
+    let effectiveR = rawR;
+    if (touchDrag) {
+      // 拖曳時預設往上偏移 1 格防手指遮擋；接近最底 3 列時平滑歸零，確保 iPad 橫向也能順暢滑到最底排
+      const fadeStart = size - 3;
+      if (rawR <= fadeStart) {
+        effectiveR = rawR - 1;
+      } else {
+        const t = Math.min(1, (rawR - fadeStart) / 2.2);
+        effectiveR = rawR - (1 - t);
+      }
+    }
+
     return {
-      r: Math.max(0, Math.min(this.engine.boardSize - 1, r)),
-      c: Math.max(0, Math.min(this.engine.boardSize - 1, c))
+      r: Math.max(0, Math.min(size - 1, Math.floor(effectiveR))),
+      c: Math.max(0, Math.min(size - 1, Math.floor(rawC)))
     };
   },
 
   _centerToBase(r, c, cells) {
     const b = getCellsBounds(cells);
+    const size = this.engine.boardSize;
+    // 自動貼齊棋盤邊界，避免點擊或拖曳到角落與邊緣時超出棋盤外
+    const rawBaseR = r - Math.floor(b.rows / 2);
+    const rawBaseC = c - Math.floor(b.cols / 2);
     return {
-      baseR: r - Math.floor(b.rows / 2),
-      baseC: c - Math.floor(b.cols / 2)
+      baseR: Math.max(0, Math.min(size - b.rows, rawBaseR)),
+      baseC: Math.max(0, Math.min(size - b.cols, rawBaseC))
     };
   },
 
@@ -1079,10 +1099,9 @@ const App = {
         const dist = Math.hypot(e.clientX - this.touchStartClient.x, e.clientY - this.touchStartClient.y);
         if (dist > 10) this.touchDragged = true;
       }
-      // 拖曳時以連續座標往上偏移 1 格（允許滑至棋盤底邊外一點點，確保最底排與下角落都能順暢對齊）
       const cell = this._getCellFromPoint(e.clientX, e.clientY, {
         allowClampOutside: true,
-        rowOffset: this.touchDragged ? -1 : 0
+        touchDrag: this.touchDragged
       });
       if (cell) {
         this.stagedPos = this._centerToBase(cell.r, cell.c, this.selectedCells);
@@ -1161,10 +1180,11 @@ const App = {
       }
     }
 
-    // 觸控暫存模式：在棋盤正下方顯示確認操作列（取代狀態列，完全不遮擋棋盤）
+    // 觸控暫存模式：橫向（平板/桌機）直列顯示在棋盤右側；直向（手機）橫列顯示在棋盤正下方取代狀態列
+    const isPortrait = window.innerWidth <= 900;
     if (this.stagedPos) {
       this.dom.stageBar.classList.remove('hidden');
-      if (this.dom.boardFooter) this.dom.boardFooter.classList.add('hidden');
+      if (this.dom.boardFooter) this.dom.boardFooter.classList.toggle('hidden', isPortrait);
       this.dom.btnStageConfirm.disabled = !check.valid;
       if (check.valid) {
         this.dom.stageStatus.textContent = '✓ 位置合法';

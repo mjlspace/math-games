@@ -305,10 +305,24 @@ html, body {
   gap: 6px;
 }
 
+/* Board Stage Wrapper (Landscape: board + right vertical stageBar; Portrait: stacked) */
+.board-stage-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
 /* Board Stage */
 .board-stage {
   flex: 1 1 auto;
   min-height: 0;
+  min-width: 0;
+  height: 100%;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -430,58 +444,63 @@ html, body {
   z-index: 3;
 }
 
-/* Touch / Staged Quick Placement Bar (sits cleanly below board, never overlaps grid) */
+/* Touch / Staged Quick Placement Bar: Vertical rail on right of board in Landscape (iPad/Desktop) */
 .stage-bar {
   flex: 0 0 auto;
+  width: 108px;
   background: #fffdf8;
   border: 2px solid var(--accent);
-  border-radius: 12px;
-  padding: 5px 8px;
+  border-radius: 14px;
+  padding: 10px 8px;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  box-shadow: 0 3px 10px rgba(217, 107, 67, 0.14);
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 4px 14px rgba(217, 107, 67, 0.16);
 }
 .stage-status {
-  flex: 1 1 auto;
-  min-width: 0;
   font-size: 12px;
   font-weight: 800;
-  color: var(--text-main);
-  padding: 0 2px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.35;
+  text-align: center;
+  color: var(--success);
+  padding: 4px 4px;
+  background: #f4faf6;
+  border-radius: 8px;
+  word-break: break-word;
 }
 .stage-status.invalid {
   color: var(--danger);
+  background: #fff1f1;
 }
 .stage-btns {
   display: flex;
-  align-items: center;
-  gap: 4px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
   flex-shrink: 0;
 }
 .stage-btn {
   border: 1.5px solid var(--border-soft);
   background: #fff;
   color: var(--text-main);
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 800;
-  padding: 5px 9px;
-  border-radius: 8px;
+  padding: 8px 6px;
+  border-radius: 9px;
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
+  text-align: center;
 }
-.stage-btn:active { transform: scale(0.95); }
+.stage-btn:active { transform: scale(0.96); }
 .stage-btn.confirm {
   background: var(--success);
   border-color: var(--success);
   color: #fff;
-  font-size: 12.5px;
-  padding: 5px 10px;
+  font-size: 13.5px;
+  padding: 10px 6px;
 }
 .stage-btn.confirm:disabled {
   background: #b8c9be;
@@ -491,7 +510,7 @@ html, body {
 .stage-btn.cancel {
   color: var(--text-muted);
   font-size: 12.5px;
-  padding: 5px 8px;
+  padding: 7px 6px;
 }
 
 /* Board Footer */
@@ -1134,6 +1153,56 @@ html, body {
     grid-template-rows: minmax(0, 1fr) 235px;
     gap: 10px;
     padding: 8px 10px;
+  }
+  .board-stage-wrap {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .board-stage {
+    width: 100%;
+    height: auto;
+  }
+  /* 窄螢幕／手機直向：確認列改為水平單行排在棋盤正下方 */
+  .stage-bar {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 8px;
+    border-radius: 12px;
+    gap: 6px;
+  }
+  .stage-status {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: left;
+    background: transparent;
+    padding: 0 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .stage-status.invalid {
+    background: transparent;
+  }
+  .stage-btns {
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+  }
+  .stage-btn {
+    padding: 5px 9px;
+    font-size: 14px;
+  }
+  .stage-btn-text {
+    display: none;
+  }
+  .stage-btn.confirm {
+    padding: 5px 10px;
+    font-size: 12.5px;
+  }
+  .stage-btn.cancel {
+    padding: 5px 8px;
   }
   .piece-grid {
     grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'blokus-math-game-v6';
+const CACHE_NAME = 'blokus-math-game-v8';
 const ASSETS = [
   './',
   './index.html',

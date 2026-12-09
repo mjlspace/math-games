@@ -55,22 +55,24 @@
           </div>
         </div>
 
-        <!-- Board Stage -->
-        <div class="board-stage" id="boardStage">
-          <div class="board-frame" id="boardFrame">
-            <div class="board-grid" id="boardGrid" role="grid" aria-label="格格不入棋盤"></div>
+        <!-- Board Stage + Side/Bottom Touch Quick Bar -->
+        <div class="board-stage-wrap">
+          <div class="board-stage" id="boardStage">
+            <div class="board-frame" id="boardFrame">
+              <div class="board-grid" id="boardGrid" role="grid" aria-label="格格不入棋盤"></div>
+            </div>
           </div>
-        </div>
 
-        <!-- Touch / Staged Placement Quick Bar (replaces board-footer when staging, never covers board) -->
-        <div class="stage-bar hidden" id="stageBar">
-          <span class="stage-status" id="stageStatus">微調位置後點確認</span>
-          <div class="stage-btns">
-            <button class="stage-btn" id="btnStageCCW" title="逆時針旋轉">↺</button>
-            <button class="stage-btn" id="btnStageCW" title="順時針旋轉">↻</button>
-            <button class="stage-btn" id="btnStageFlip" title="水平翻轉">⇄</button>
-            <button class="stage-btn confirm" id="btnStageConfirm">✓ 放這裡</button>
-            <button class="stage-btn cancel" id="btnStageCancel" title="取消預覽">✕</button>
+          <!-- Touch / Staged Placement Quick Bar (vertical on right in landscape; horizontal below in portrait) -->
+          <div class="stage-bar hidden" id="stageBar">
+            <span class="stage-status" id="stageStatus">微調位置後點確認</span>
+            <div class="stage-btns">
+              <button class="stage-btn" id="btnStageCCW" title="逆時針旋轉">↺<span class="stage-btn-text"> 左轉</span></button>
+              <button class="stage-btn" id="btnStageCW" title="順時針旋轉">↻<span class="stage-btn-text"> 右轉</span></button>
+              <button class="stage-btn" id="btnStageFlip" title="水平翻轉">⇄<span class="stage-btn-text"> 翻轉</span></button>
+              <button class="stage-btn confirm" id="btnStageConfirm">✓ 放這裡</button>
+              <button class="stage-btn cancel" id="btnStageCancel" title="取消預覽">✕<span class="stage-btn-text"> 取消</span></button>
+            </div>
           </div>
         </div>
 
