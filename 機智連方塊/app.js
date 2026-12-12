@@ -214,17 +214,32 @@
     elBtnUndo.disabled = state.undoStack.length === 0;
   }
 
+  function isHorizontalTray() {
+    return window.innerWidth <= 860;
+  }
+
+  function updateTrayTip() {
+    const tip = $('trayTip');
+    if (!tip) return;
+    tip.textContent = isHorizontalTray()
+      ? '左右滑找方塊，往上拖（或長按）放棋盤；點「↻」旋轉'
+      : '上下滑動找方塊，往左拖（或長按）放入棋盤；點「↻」旋轉。';
+  }
+
   // ---------- Sizing ----------
   function computeCellSize() {
     const puzzle = getCurrentPuzzle();
     const rows = puzzle.grid.length;
     const cols = puzzle.grid[0].length;
     const rect = elBoardStage.getBoundingClientRect();
-    const availW = Math.max(220, rect.width - 76);
-    const availH = Math.max(200, rect.height - 96);
+    const compact = window.innerWidth <= 860;
+    const padX = compact ? 24 : 76;
+    const padY = compact ? 28 : 96;
+    const availW = Math.max(180, rect.width - padX);
+    const availH = Math.max(160, rect.height - padY);
     const maxW = Math.floor((availW - (cols - 1) * state.gap) / cols);
     const maxH = Math.floor((availH - (rows - 1) * state.gap) / rows);
-    state.cellSize = Math.max(28, Math.min(64, maxW, maxH));
+    state.cellSize = Math.max(24, Math.min(64, maxW, maxH));
   }
 
   // ---------- Rendering ----------
@@ -232,7 +247,9 @@
     const totalPuzzles = LEVELS.reduce((s, lv) => s + lv.puzzles.length, 0);
     const totalCleared = Object.keys(state.cleared).length;
     elTotalStampCount.textContent = `${totalCleared}/${totalPuzzles}`;
-    elBtnSound.textContent = state.soundEnabled ? '🔊 音效' : '🔇 靜音';
+    elBtnSound.innerHTML = state.soundEnabled
+      ? '<span class="btn-ico">🔊</span><span class="btn-txt"> 音效</span>'
+      : '<span class="btn-ico">🔇</span><span class="btn-txt"> 靜音</span>';
 
     elLevelTabs.innerHTML = '';
     LEVELS.forEach((lv, idx) => {
@@ -529,28 +546,83 @@
   function onTrayPiecePointerDown(e, pieceId) {
     if (e.button !== undefined && e.button !== 0) return;
     if (state.placed[pieceId]) return;
-    e.preventDefault();
+
+    const isTouch = e.pointerType === 'touch';
+    if (!isTouch) {
+      e.preventDefault();
+    }
 
     state.selectedBoardPiece = null;
     state.selectedTrayPiece = pieceId;
     updateBoardQuickBar();
 
     const rot = state.rotations[pieceId] || 0;
+    const cardEl = e.currentTarget;
     drag = {
       source: 'tray',
       pieceId,
       rot,
+      cardEl,
       pointerId: e.pointerId,
       pointerType: e.pointerType,
+      isTouch,
+      horizTray: isHorizontalTray(),
       startX: e.clientX,
       startY: e.clientY,
+      curX: e.clientX,
+      curY: e.clientY,
       started: false,
+      holdTimer: null,
       snap: null,
     };
 
+    if (isTouch) {
+      // Allow long-press (190ms) to pick up a piece even without sideways/upward swipe
+      drag.holdTimer = setTimeout(() => {
+        if (!drag || drag.started || drag.source !== 'tray') return;
+        startDrag(drag.curX, drag.curY);
+      }, 190);
+    }
+
     window.addEventListener('pointermove', onPointerMove, { passive: false });
     window.addEventListener('pointerup', onPointerUp);
-    window.addEventListener('pointercancel', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
+  }
+
+  function startDrag(clientX, clientY) {
+    if (!drag || drag.started) return;
+    if (drag.holdTimer) {
+      clearTimeout(drag.holdTimer);
+      drag.holdTimer = null;
+    }
+    drag.started = true;
+    if (drag.cardEl) drag.cardEl.classList.add('lifting');
+    buildGhost(drag.pieceId, drag.rot);
+    elDragGhost.classList.add('visible');
+    if (drag.source === 'board') {
+      renderPlacedPieces();
+    } else if (drag.isTouch) {
+      sfxClick();
+    }
+    updateDragVisual(clientX, clientY);
+  }
+
+  function cleanupDragListeners() {
+    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointerup', onPointerUp);
+    window.removeEventListener('pointercancel', onPointerCancel);
+  }
+
+  function onPointerCancel(e) {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    if (drag.holdTimer) clearTimeout(drag.holdTimer);
+    if (drag.cardEl) drag.cardEl.classList.remove('lifting');
+    cleanupDragListeners();
+    elDragGhost.classList.remove('visible');
+    clearPreviewCells();
+    const wasBoard = drag.source === 'board' && drag.started;
+    drag = null;
+    if (wasBoard) renderPlacedPieces();
   }
 
   function onBoardPiecePointerDown(e, pieceId) {
@@ -569,15 +641,19 @@
       origC: info.c,
       pointerId: e.pointerId,
       pointerType: e.pointerType,
+      isTouch: e.pointerType === 'touch',
       startX: e.clientX,
       startY: e.clientY,
+      curX: e.clientX,
+      curY: e.clientY,
       started: false,
+      holdTimer: null,
       snap: null,
     };
 
     window.addEventListener('pointermove', onPointerMove, { passive: false });
     window.addEventListener('pointerup', onPointerUp);
-    window.addEventListener('pointercancel', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
   }
 
   function getGhostTopLeft(clientX, clientY, pieceId, rot, pointerType) {
@@ -648,29 +724,51 @@
 
   function onPointerMove(e) {
     if (!drag || e.pointerId !== drag.pointerId) return;
-    e.preventDefault();
+    drag.curX = e.clientX;
+    drag.curY = e.clientY;
 
-    const dist = Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY);
-    if (!drag.started && dist > 6) {
-      drag.started = true;
-      buildGhost(drag.pieceId, drag.rot);
-      elDragGhost.classList.add('visible');
-      if (drag.source === 'board') {
-        renderPlacedPieces();
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    const dist = Math.hypot(dx, dy);
+
+    if (!drag.started) {
+      if (drag.source === 'tray' && drag.isTouch) {
+        if (dist < 8) return;
+        // Decide scroll vs drag by swipe direction
+        const isScrollIntent = drag.horizTray
+          ? Math.abs(dx) >= Math.abs(dy)
+          : Math.abs(dy) >= Math.abs(dx);
+        if (isScrollIntent) {
+          // User is scrolling the piece tray -> abort drag immediately
+          if (drag.holdTimer) clearTimeout(drag.holdTimer);
+          cleanupDragListeners();
+          drag = null;
+          return;
+        }
+        // User is dragging toward the board -> lift piece!
+        e.preventDefault();
+        startDrag(e.clientX, e.clientY);
+        return;
       }
+
+      if (dist > 6) {
+        e.preventDefault();
+        startDrag(e.clientX, e.clientY);
+        return;
+      }
+      return;
     }
 
-    if (drag.started) {
-      updateDragVisual(e.clientX, e.clientY);
-    }
+    e.preventDefault();
+    updateDragVisual(e.clientX, e.clientY);
   }
 
   function onPointerUp(e) {
     if (!drag || e.pointerId !== drag.pointerId) return;
 
-    window.removeEventListener('pointermove', onPointerMove);
-    window.removeEventListener('pointerup', onPointerUp);
-    window.removeEventListener('pointercancel', onPointerUp);
+    if (drag.holdTimer) clearTimeout(drag.holdTimer);
+    if (drag.cardEl) drag.cardEl.classList.remove('lifting');
+    cleanupDragListeners();
 
     elDragGhost.classList.remove('visible');
     clearPreviewCells();
@@ -679,11 +777,10 @@
     drag = null;
 
     if (!cur.started) {
-      // Treat as a tap!
+      // Short tap without dragging
       if (cur.source === 'tray') {
-        state.rotations[cur.pieceId] = ((state.rotations[cur.pieceId] || 0) + 1) % 4;
+        // Only select (do NOT auto-rotate on card tap so touch scrolling never accidentally rotates pieces)
         state.selectedTrayPiece = cur.pieceId;
-        sfxClick();
         renderTray();
       } else if (cur.source === 'board') {
         state.selectedBoardPiece =
@@ -1254,11 +1351,24 @@
     }
   });
 
+  // Prevent iOS Safari accidental pinch-zoom & lock scroll while actively dragging a piece
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach((evt) => {
+    document.addEventListener(evt, (e) => e.preventDefault(), { passive: false });
+  });
+  document.addEventListener('touchmove', (e) => {
+    if ((e.touches && e.touches.length > 1) || (drag && drag.started)) {
+      e.preventDefault();
+    }
+  }, { passive: false });
+
   // Resize / Orientation change
   let resizeTimer = null;
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => renderBoard(), 80);
+    resizeTimer = setTimeout(() => {
+      updateTrayTip();
+      renderBoard();
+    }, 80);
   });
 
   // ---------- PWA Service Worker ----------
@@ -1268,5 +1378,6 @@
 
   // ---------- Init ----------
   loadStorage();
+  updateTrayTip();
   selectPuzzle(0, 0);
 })();

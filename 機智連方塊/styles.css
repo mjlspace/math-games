@@ -31,9 +31,15 @@ html, body {
   color: var(--text-main);
   font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
   overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+}
+
+button {
+  touch-action: manipulation;
 }
 
 /* App Shell */
@@ -430,6 +436,7 @@ html, body {
   padding: 8px 16px;
   border-radius: 11px;
   cursor: pointer;
+  white-space: nowrap;
   box-shadow: 0 3px 0 var(--accent-dark);
   transition: transform 0.08s, box-shadow 0.08s;
 }
@@ -451,6 +458,7 @@ html, body {
   padding: 7px 13px;
   border-radius: 10px;
   cursor: pointer;
+  white-space: nowrap;
 }
 .btn-secondary:active {
   transform: scale(0.97);
@@ -531,12 +539,31 @@ html, body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
-  padding: 12px;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 12px 14px 16px 12px;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
   gap: 10px;
   align-content: start;
+  scrollbar-width: auto;
+  scrollbar-color: #c9b89c #f3ece0;
+}
+
+.tray-grid::-webkit-scrollbar {
+  width: 12px;
+  height: 10px;
+}
+.tray-grid::-webkit-scrollbar-track {
+  background: #f3ece0;
+  border-radius: 99px;
+}
+.tray-grid::-webkit-scrollbar-thumb {
+  background: #c9b89c;
+  border-radius: 99px;
+  border: 2px solid #f3ece0;
 }
 
 .piece-card {
@@ -551,9 +578,15 @@ html, body {
   gap: 6px;
   min-height: 112px;
   cursor: grab;
-  touch-action: none;
+  touch-action: pan-y;
   position: relative;
   transition: transform 0.12s, border-color 0.15s, opacity 0.15s, background 0.15s;
+}
+
+.piece-card.lifting {
+  transform: scale(0.95);
+  border-color: var(--accent);
+  background: #fff2ea;
 }
 
 .piece-card:hover {
@@ -849,27 +882,208 @@ html, body {
   min-height: 62px;
 }
 
-/* Portrait iPad / Narrow Screen Layout */
+/* Portrait iPad / Narrow Screen Layout (<= 860px) */
 @media (max-width: 860px) {
   .workspace {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(0, 1.15fr) minmax(0, 0.85fr);
-    gap: 10px;
-    padding: 10px 12px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .board-column,
+  .tray-column {
+    min-width: 0;
+    max-width: 100%;
   }
   .top-bar {
-    padding: 8px 12px;
+    padding: 7px 10px;
+    gap: 8px;
     flex-wrap: wrap;
   }
   .brand-title {
     font-size: 16px;
   }
   .level-tab {
+    padding: 5px 9px;
+    font-size: 12.5px;
+  }
+  .board-column {
+    gap: 6px;
+  }
+  .puzzle-strip {
     padding: 6px 10px;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .puzzle-sub {
+    display: none;
+  }
+  .puzzle-heading {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .puzzle-dots {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x;
+    padding: 2px 2px;
+  }
+  .puzzle-dot {
+    flex: 0 0 30px;
+    width: 30px;
+    height: 30px;
     font-size: 13px;
   }
+  .board-stage {
+    padding: 8px;
+    border-radius: 14px;
+  }
+  .board-frame {
+    padding: 8px;
+    border-radius: 12px;
+  }
+  .board-footer {
+    padding: 6px 10px;
+    gap: 6px;
+  }
+  .progress-pill {
+    font-size: 12.5px;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .footer-btns {
+    gap: 6px;
+  }
+  .footer-btns .btn-secondary,
+  .footer-btns .btn-primary {
+    padding: 6px 10px;
+    font-size: 12.5px;
+  }
+
+  /* Bottom Horizontal Single-Row Piece Strip */
+  .tray-column {
+    border-radius: 14px;
+  }
+  .tray-header {
+    padding: 6px 10px;
+    gap: 5px;
+  }
+  .tray-title {
+    font-size: 13.5px;
+  }
+  .tray-rule-badge {
+    font-size: 11px;
+    padding: 2px 7px;
+  }
+  .tray-tip {
+    font-size: 11.5px;
+  }
   .tray-grid {
-    grid-template-columns: repeat(auto-fill, minmax(102px, 1fr));
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    touch-action: pan-x;
+    gap: 8px;
+    padding: 8px 10px 10px;
+    align-items: stretch;
+  }
+  .piece-card {
+    flex: 0 0 98px;
+    min-height: 98px;
+    padding: 7px 6px 6px;
+    gap: 4px;
+    touch-action: pan-x;
+  }
+  .piece-preview-wrap {
+    min-height: 56px;
+  }
+}
+
+/* Mobile Phone Compact Adjustments (<= 600px) */
+@media (max-width: 600px) {
+  .top-bar {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .brand-group {
+    gap: 6px;
+  }
+  .brand-logo {
+    width: 28px;
+    height: 28px;
+    padding: 5px;
+    grid-template-columns: repeat(2, 8px);
+  }
+  .brand-title {
+    font-size: 14.5px;
+  }
+  .top-actions {
+    gap: 5px;
+  }
+  .top-actions .btn-txt {
+    display: none;
+  }
+  .icon-btn {
+    padding: 5px 8px;
+    font-size: 13px;
+  }
+  .level-tabs {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+    padding: 3px;
+  }
+  .level-tab {
+    flex: 1 1 0;
+    justify-content: center;
+    padding: 5px 4px;
+    font-size: 12px;
+  }
+  .workspace {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .board-footer {
+    padding: 6px 8px;
+    gap: 4px;
+  }
+  .progress-pill {
+    font-size: 12px;
+  }
+  .progress-label,
+  .progress-extra {
+    display: none;
+  }
+  .footer-btns {
+    gap: 5px;
+  }
+  .footer-btns .btn-secondary,
+  .footer-btns .btn-primary {
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+  .tray-title-row {
+    display: none;
+  }
+  .tray-header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 8px;
+    gap: 6px;
+  }
+  .tray-tip {
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .piece-card {
+    flex: 0 0 90px;
+    min-height: 92px;
   }
 }
 

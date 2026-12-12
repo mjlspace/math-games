@@ -1,11 +1,11 @@
-const CACHE_NAME = 'polyomino-cache-v3';
+const CACHE_NAME = 'polyomino-cache-v4';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css',
+  './styles.css?v=4',
   './data.js',
   './solutions.js',
-  './app.js',
+  './app.js?v=4',
   './manifest.json',
   './icon.svg',
 ];

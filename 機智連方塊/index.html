@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=4" />
 </head>
 <body>
   <div class="app-shell">
@@ -27,12 +27,12 @@
       <nav class="level-tabs" id="levelTabs" aria-label="關卡切換"></nav>
 
       <div class="top-actions">
-        <button class="icon-btn" id="btnSound" title="開關音效">🔊 音效</button>
-        <button class="icon-btn" id="btnGuide">🧩 認識零件</button>
-        <button class="icon-btn stamp-book-btn" id="btnStampBook">
-          🏆 集章冊 <span id="totalStampCount">0/16</span>
+        <button class="icon-btn" id="btnSound" title="開關音效"><span class="btn-ico">🔊</span><span class="btn-txt"> 音效</span></button>
+        <button class="icon-btn" id="btnGuide" title="認識零件"><span class="btn-ico">🧩</span><span class="btn-txt"> 認識零件</span></button>
+        <button class="icon-btn stamp-book-btn" id="btnStampBook" title="集章冊">
+          <span class="btn-ico">🏆</span><span class="btn-txt"> 集章冊</span> <span id="totalStampCount">0/16</span>
         </button>
-        <button class="icon-btn teacher-btn" id="btnTeacher" title="教師專區（需密碼）">🔑 教師</button>
+        <button class="icon-btn teacher-btn" id="btnTeacher" title="教師專區（需密碼）"><span class="btn-ico">🔑</span><span class="btn-txt"> 教師</span></button>
       </div>
     </header>
 
@@ -67,9 +67,9 @@
 
         <div class="board-footer">
           <div class="progress-pill">
-            <span>填滿進度：<strong id="fillCount">0 / 12</strong> 格</span>
-            <span>·</span>
-            <span>已放：<strong id="placedCount">0</strong> 塊</span>
+            <span><span class="progress-label">填滿進度：</span><strong id="fillCount">0 / 12</strong> 格</span>
+            <span class="progress-extra">·</span>
+            <span class="progress-extra">已放：<strong id="placedCount">0</strong> 塊</span>
           </div>
           <div class="footer-btns">
             <button class="btn-secondary" id="btnUndo">↶ 復原</button>
@@ -87,7 +87,7 @@
             <span class="tray-rule-badge">僅旋轉 90°・各限用 1 次</span>
           </div>
           <div class="tray-filters" id="trayFilters"></div>
-          <div class="tray-tip">點零件上的「↻」可旋轉，直接拖曳即可放入棋盤；拖出棋盤外可收回。</div>
+          <div class="tray-tip" id="trayTip">上下滑動找方塊，往左拖（或長按）放入棋盤；點「↻」可旋轉。</div>
         </div>
         <div class="tray-grid" id="trayGrid"></div>
       </aside>
@@ -219,6 +219,6 @@
 
   <script src="./data.js"></script>
   <script src="./solutions.js"></script>
-  <script src="./app.js"></script>
+  <script src="./app.js?v=4"></script>
 </body>
 </html>
