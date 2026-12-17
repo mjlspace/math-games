@@ -55,6 +55,25 @@
         </div>
       </section>
 
+      <!-- 多人連線牌桌（2～4 人・隱藏手牌） -->
+      <section class="panel panel-online">
+        <div class="online-banner-main">
+          <div class="panel-header">
+            <span class="tag tag-online">NEW・各自看手牌（麻將式牌桌）</span>
+            <h3>🌐 多人連線牌桌（2～4 人・各自拿 iPad）</h3>
+            <p class="panel-desc">每人只看得到自己的手牌與中央海底公牌，其他 1～3 位對手僅顯示牌背與剩餘張數！開房產生 4 碼房號＋QR Code，掃碼免登入秒入座。</p>
+          </div>
+          <div class="online-entry-actions">
+            <button id="btn-online-create" class="primary-btn online-create-btn" type="button">✨ 建立新牌桌（房主）</button>
+            <div class="online-join-box">
+              <input id="input-room-code" type="text" inputmode="numeric" maxlength="4" placeholder="輸入 4 碼房號" autocomplete="off" />
+              <button id="btn-online-join" class="pill-btn online-join-btn" type="button">加入牌桌 →</button>
+            </div>
+          </div>
+          <p id="online-entry-error" class="error-text hidden"></p>
+        </div>
+      </section>
+
       <div class="lobby-grid">
         <!-- 主軸：雙人面對面對戰 -->
         <section class="panel panel-versus">
@@ -251,6 +270,134 @@
       </div>
     </main>
 
+    <!-- ==================== 視圖 4：多人連線等候室 ==================== -->
+    <main id="view-online-lobby" class="view view-online-lobby hidden">
+      <div class="online-lobby-grid">
+        <section class="panel online-room-card">
+          <div class="panel-header">
+            <span class="tag tag-online">房號邀請・2～4 人即可開桌</span>
+            <h3>房號：<strong id="ol-room-code" class="room-code-big">0000</strong></h3>
+            <p class="panel-desc">請同桌同學用 iPad 相機掃描下方 QR Code，或在大廳輸入上方 4 碼房號即可入座。</p>
+          </div>
+          <div id="ol-qr-wrap" class="ol-qr-box"></div>
+          <div class="ol-invite-actions">
+            <button id="btn-ol-copy-link" class="pill-btn" type="button">📋 複製邀請連結</button>
+            <button id="btn-ol-leave" class="danger-outline-btn" type="button">↩ 離開牌桌</button>
+          </div>
+          <p id="ol-copy-msg" class="sub-hint"></p>
+        </section>
+
+        <section class="panel online-seats-panel">
+          <div class="ol-head-row">
+            <h3>🪑 牌桌座位（<span id="ol-seat-count">1</span>/4）</h3>
+            <span id="ol-conn-badge" class="conn-badge">🟢 已連線</span>
+          </div>
+
+          <div id="ol-seats-grid" class="ol-seats-grid">
+            <!-- JS 動態產生 4 個座位 -->
+          </div>
+
+          <div class="versus-setup" id="ol-settings-box">
+            <div class="setup-row">
+              <span class="setup-label">運算模式</span>
+              <div class="seg-group" id="ol-opmode-group">
+                <button type="button" class="seg-btn" data-val="mul">純乘法</button>
+                <button type="button" class="seg-btn" data-val="mul_div">乘＋整除</button>
+                <button type="button" class="seg-btn active" data-val="all">乘除全開（含餘數）</button>
+              </div>
+            </div>
+            <div class="setup-row">
+              <span class="setup-label">每人張數</span>
+              <div class="seg-group" id="ol-cards-group">
+                <button type="button" class="seg-btn" data-val="10">10 張快打</button>
+                <button type="button" class="seg-btn active" data-val="15">15 張標準</button>
+                <button type="button" class="seg-btn" data-val="20">20 張耐久</button>
+              </div>
+            </div>
+            <div class="setup-row">
+              <span class="setup-label">算式拆解提示</span>
+              <div class="seg-group" id="ol-hint-group">
+                <button type="button" class="seg-btn active" data-val="false">關閉（標準）</button>
+                <button type="button" class="seg-btn" data-val="true">開啟輔助</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="ol-start-footer">
+            <p id="ol-status-text" class="panel-desc">等待至少 2 位玩家入座即可開局…</p>
+            <button id="btn-ol-start" class="primary-btn large-btn" type="button" disabled>⚡ 開始發牌</button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- ==================== 視圖 5：多人連線麻將式牌桌（100dvh） ==================== -->
+    <main id="view-online-table" class="view view-online-table hidden">
+      <!-- 頂部精簡狀態列 -->
+      <header class="ot-topbar">
+        <div class="ot-top-left">
+          <button id="btn-ot-leave" class="vs-ctrl-btn" type="button">↩ 離桌</button>
+          <span class="ot-room-pill">房號 <strong id="ot-room-code">0000</strong></span>
+          <span id="ot-conn-dot" class="conn-badge compact">🟢</span>
+        </div>
+        <div id="ot-event-banner" class="ot-event-banner">準備搶牌！</div>
+        <div class="ot-top-right">
+          <span id="ot-mode-chip" class="vs-mode-chip">乘除全開・15張</span>
+          <button id="btn-ot-sound" class="vs-ctrl-btn" type="button" title="音效">🔊</button>
+        </div>
+      </header>
+
+      <!-- 麻將式四家牌桌主區 -->
+      <div class="ot-table-grid">
+        <!-- 對家（上方） -->
+        <div id="ot-opp-top" class="ot-opp-slot ot-opp-top"></div>
+
+        <!-- 上家（左側） -->
+        <div id="ot-opp-left" class="ot-opp-slot ot-opp-side"></div>
+
+        <!-- 中央海底公牌區 -->
+        <section class="ot-center-pool">
+          <div class="center-label">海底公牌（全桌同步）</div>
+          <div id="ot-center-card" class="game-card-slot ot-center-slot"></div>
+          <div id="ot-formula-hint" class="formula-hint"></div>
+          <div id="ot-my-feedback" class="ot-feedback-toast"></div>
+        </section>
+
+        <!-- 下家（右側） -->
+        <div id="ot-opp-right" class="ot-opp-slot ot-opp-side"></div>
+      </div>
+
+      <!-- 下方：只有自己看得到的手牌區 -->
+      <section class="ot-my-zone">
+        <div class="ot-my-header">
+          <div id="ot-my-badge" class="player-badge">
+            <span class="dot" id="ot-my-dot"></span>
+            <span id="ot-my-name">🦊 橘狐（我）</span>
+          </div>
+          <div class="vs-remain-pill">我的剩餘 <strong id="ot-my-remaining">15</strong> 張</div>
+          <div class="ot-privacy-tag">🔒 僅自己可見</div>
+        </div>
+        <div class="ot-my-dock">
+          <div id="ot-my-hand" class="hand-tray ot-hand"></div>
+          <button id="ot-my-draw" class="draw-pile-btn vs-draw-btn" type="button">
+            <div class="pile-stack">
+              <span class="pile-title">我的牌堆</span>
+              <strong id="ot-my-pile-count" class="pile-count">10</strong>
+              <span class="pile-sub">最多7張</span>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      <!-- 多人同步 3-2-1 倒數遮罩 -->
+      <div id="ot-countdown-overlay" class="countdown-overlay hidden">
+        <div class="countdown-box">
+          <div class="countdown-bottom-copy">全桌同步發牌！準備搶牌</div>
+          <div id="ot-countdown-num" class="countdown-num">3</div>
+        </div>
+      </div>
+    </main>
+
     <!-- ==================== 彈出視窗：過關蓋章 / 雙人勝利 ==================== -->
     <div id="modal-victory" class="modal-backdrop hidden" role="dialog" aria-modal="true">
       <div class="modal-card victory-modal">
@@ -382,7 +529,9 @@
     </div>
   </div>
 
+  <script src="../qr.js"></script>
   <script src="./engine.js"></script>
+  <script src="./online.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

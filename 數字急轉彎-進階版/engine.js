@@ -423,6 +423,29 @@ window.SevenDateNineEngine = (() => {
     return player.hand.length + player.drawPile.length;
   }
 
+  // 建立多人連線發牌結果（供房主發牌用，每位玩家各自領取自己的 hand + drawPile）
+  function createOnlineDeal(playerIds, { opMode = 'all', cardsPerPlayer = 15 } = {}) {
+    const modeCfg = VERSUS_MODES[opMode] || VERSUS_MODES.all;
+    const needed = cardsPerPlayer * Math.max(2, playerIds.length) + 36;
+    const fullDeck = buildDeck(modeCfg.types, needed);
+    const centerCard = fullDeck.pop();
+
+    const decks = {};
+    playerIds.forEach(pid => {
+      const cards = fullDeck.splice(0, cardsPerPlayer);
+      decks[pid] = {
+        hand: cards.splice(0, Math.min(BASE_HAND_SIZE, cards.length)),
+        drawPile: cards
+      };
+    });
+
+    return {
+      centerCard,
+      decks,
+      reserve: fullDeck
+    };
+  }
+
   return {
     BASE_HAND_SIZE,
     MAX_HAND_SIZE,
@@ -433,8 +456,10 @@ window.SevenDateNineEngine = (() => {
     getCardTypeLabel,
     canPlayCard,
     hasPlayableCard,
+    buildDeck,
     createSoloGame,
     createVersusGame,
+    createOnlineDeal,
     attemptPlayCard,
     drawExtraCard,
     isDeadlock,
