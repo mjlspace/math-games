@@ -51,71 +51,32 @@
         </div>
         <div class="hero-copy">
           <h2>看中央牌算乘除，配對手牌大數字 1～9，最快出完獲勝！</h2>
-          <p>🟦 <strong>乘法</strong>接積的十位或個位（個位 0 不計，如 20 只接 2）；🟩 <strong>整除</strong>接商；🟥 <strong>餘數除法</strong>接商或餘數！先單人暖身蓋章，再同機雙人搶牌對戰！</p>
-        </div>
-      </section>
-
-      <!-- 多人連線牌桌（2～4 人・隱藏手牌） -->
-      <section class="panel panel-online">
-        <div class="online-banner-main">
-          <div class="panel-header">
-            <span class="tag tag-online">NEW・各自看手牌（麻將式牌桌）</span>
-            <h3>🌐 多人連線牌桌（2～4 人・各自拿 iPad）</h3>
-            <p class="panel-desc">每人只看得到自己的手牌與中央海底公牌，其他 1～3 位對手僅顯示牌背與剩餘張數！開房產生 4 碼房號＋QR Code，掃碼免登入秒入座。</p>
-          </div>
-          <div class="online-entry-actions">
-            <button id="btn-online-create" class="primary-btn online-create-btn" type="button">✨ 建立新牌桌（房主）</button>
-            <div class="online-join-box">
-              <input id="input-room-code" type="text" inputmode="numeric" maxlength="4" placeholder="輸入 4 碼房號" autocomplete="off" />
-              <button id="btn-online-join" class="pill-btn online-join-btn" type="button">加入牌桌 →</button>
-            </div>
-          </div>
-          <p id="online-entry-error" class="error-text hidden"></p>
+          <p>🟦 <strong>乘法</strong>接積的十位或個位（個位 0 不計，如 20 只接 2）；🟩 <strong>整除</strong>接商；🟥 <strong>餘數除法</strong>接商或餘數！預設 7 張手牌（最多抽至 9 張），先單人暖身蓋章，再和同學 2～4 人連線搶牌！</p>
         </div>
       </section>
 
       <div class="lobby-grid">
-        <!-- 主軸：雙人面對面對戰 -->
-        <section class="panel panel-versus">
+        <!-- 主軸：2～4 人多人連線牌桌（隱藏手牌） -->
+        <section class="panel panel-online">
           <div class="panel-header">
-            <span class="tag tag-hot">課堂主軸・直接開玩</span>
-            <h3>🤝 雙人面對面對戰（同機 iPad）</h3>
-            <p class="panel-desc">上下對坐、雙向同步中央算式、支援多點觸控同時搶出！預設顯示 5 張手牌、出牌自動補滿，沒牌可點牌堆暫時加抽（最多 7 張）。</p>
+            <span class="tag tag-online">課堂主軸・各自看手牌（麻將式牌桌）</span>
+            <h3>🌐 多人連線牌桌（2～4 人・各自拿 iPad）</h3>
+            <p class="panel-desc">每人只看得到自己的 7 張手牌與中央海底公牌，其他 1～3 位對手僅顯示牌背與剩餘張數！開桌產生 4 碼房號＋QR Code，掃碼免登入秒入座。</p>
           </div>
 
-          <div class="versus-setup">
-            <div class="setup-row">
-              <span class="setup-label">運算模式</span>
-              <div class="seg-group" id="vs-opmode-group">
-                <button type="button" class="seg-btn" data-val="mul">純乘法</button>
-                <button type="button" class="seg-btn" data-val="mul_div">乘＋整除</button>
-                <button type="button" class="seg-btn active" data-val="all">乘除全開（含餘數）</button>
-              </div>
+          <div class="online-entry-stack">
+            <button id="btn-online-create" class="primary-btn large-btn online-create-btn" type="button">✨ 建立新牌桌（房主）</button>
+            <div class="online-join-box">
+              <input id="input-room-code" type="text" inputmode="numeric" maxlength="4" placeholder="輸入 4 碼房號" autocomplete="off" />
+              <button id="btn-online-join" class="pill-btn online-join-btn" type="button">加入牌桌 →</button>
             </div>
-
-            <div class="setup-row">
-              <span class="setup-label">每人張數</span>
-              <div class="seg-group" id="vs-cards-group">
-                <button type="button" class="seg-btn" data-val="10">10 張快打</button>
-                <button type="button" class="seg-btn active" data-val="15">15 張標準</button>
-                <button type="button" class="seg-btn" data-val="20">20 張耐久</button>
-              </div>
-            </div>
-
-            <div class="setup-row">
-              <span class="setup-label">算式拆解提示</span>
-              <div class="seg-group" id="vs-hint-group">
-                <button type="button" class="seg-btn active" data-val="false">關閉（標準）</button>
-                <button type="button" class="seg-btn" data-val="true">開啟輔助</button>
-              </div>
-            </div>
+            <p id="online-entry-error" class="error-text hidden"></p>
           </div>
 
-          <div class="versus-footer">
-            <div class="vs-scoreboard-mini" id="lobby-vs-stats">
-              累計對戰：下方橘隊 0 勝 ｜ 上方藍隊 0 勝
-            </div>
-            <button id="btn-start-versus" class="primary-btn large-btn" type="button">⚡ 開始雙人對戰</button>
+          <div class="online-highlights">
+            <span>🃏 預設 7 張手牌（最多抽至 9 張）</span>
+            <span>📦 25 張標準 / 35 張經典</span>
+            <span>🔒 離線偵測＋棄權自動判勝</span>
           </div>
         </section>
 
@@ -124,7 +85,7 @@
           <div class="panel-header">
             <span class="tag tag-warm">無壓力暖身・逐關蓋章</span>
             <h3>🌱 單人規則上手（3 關）</h3>
-            <p class="panel-desc">沒有 AI 搶牌干擾！循序漸進熟悉乘法拆位、整除求商與餘數除法，過關可獲得數位認證印章。</p>
+            <p class="panel-desc">沒有搶牌干擾！採相同 7 張手牌規則循序漸進熟悉乘法拆位、整除求商與餘數除法，過關可獲得數位認證印章。</p>
           </div>
 
           <div id="solo-level-list" class="level-list">
@@ -169,108 +130,19 @@
 
         <!-- 單人玩家手牌與個人牌堆 -->
         <div class="player-dock solo-dock">
-          <div class="hand-tray" id="solo-hand"></div>
+          <div class="hand-tray solo-hand" id="solo-hand"></div>
           <button id="solo-draw-pile" class="draw-pile-btn" type="button">
             <div class="pile-stack">
               <span class="pile-title">我的牌堆</span>
-              <strong id="solo-pile-count" class="pile-count">3</strong>
-              <span class="pile-sub">沒牌點此抽</span>
+              <strong id="solo-pile-count" class="pile-count">8</strong>
+              <span class="pile-sub">最多9張</span>
             </div>
           </button>
         </div>
       </div>
     </main>
 
-    <!-- ==================== 視圖 3：雙人面對面對戰模式 ==================== -->
-    <main id="view-versus" class="view view-versus hidden">
-      <!-- 上方玩家（P2 藍隊，旋轉 180° 面向對面） -->
-      <section id="vs-p2-zone" class="vs-player-zone vs-p2">
-        <div class="vs-zone-header">
-          <div class="player-badge p2-badge">
-            <span class="dot"></span>
-            <span>藍隊（上方）</span>
-          </div>
-          <div class="vs-remain-pill">剩餘 <strong id="vs-p2-remaining">15</strong> 張</div>
-          <div id="vs-p2-msg" class="vs-mini-msg">準備搶牌！</div>
-        </div>
-        <div class="vs-dock">
-          <div id="vs-p2-hand" class="hand-tray vs-hand"></div>
-          <button id="vs-p2-draw" class="draw-pile-btn vs-draw-btn" type="button">
-            <div class="pile-stack">
-              <span class="pile-title">抽牌</span>
-              <strong id="vs-p2-pile-count" class="pile-count">10</strong>
-              <span class="pile-sub">最多7張</span>
-            </div>
-          </button>
-        </div>
-      </section>
-
-      <!-- 中央共享出牌帶 -->
-      <section class="vs-center-band">
-        <div class="vs-side-controls">
-          <button id="btn-vs-exit" class="vs-ctrl-btn" type="button" title="回首頁">↩ 離開</button>
-          <button id="btn-vs-restart" class="vs-ctrl-btn" type="button" title="重新開局">🔄 重開</button>
-          <button id="btn-vs-sound" class="vs-ctrl-btn" type="button" title="音效">🔊</button>
-        </div>
-
-        <div class="vs-center-core">
-          <div id="vs-hint-left" class="vs-hint-chip hidden"></div>
-          <div class="vs-pile-stage">
-            <div class="vs-dual-center" aria-label="雙向同步中央目標算式">
-              <div class="vs-center-side side-p2">
-                <div id="vs-center-card-p2" class="game-card-slot vs-center-slot"></div>
-                <span class="side-view-tag p2-tag">藍隊正面</span>
-              </div>
-              <div class="vs-sync-divider" aria-hidden="true">⇄</div>
-              <div class="vs-center-side side-p1">
-                <div id="vs-center-card-p1" class="game-card-slot vs-center-slot"></div>
-                <span class="side-view-tag p1-tag">橘隊正面</span>
-              </div>
-            </div>
-            <div id="vs-center-toast" class="vs-center-toast"></div>
-          </div>
-          <div id="vs-hint-right" class="vs-hint-chip rotated hidden"></div>
-        </div>
-
-        <div class="vs-side-info">
-          <div class="vs-mode-chip" id="vs-mode-chip">乘除全開・15張</div>
-          <div class="vs-score-chip" id="vs-live-score">橘 0 : 0 藍</div>
-        </div>
-      </section>
-
-      <!-- 下方玩家（P1 橘隊，正向 0°） -->
-      <section id="vs-p1-zone" class="vs-player-zone vs-p1">
-        <div class="vs-zone-header">
-          <div class="player-badge p1-badge">
-            <span class="dot"></span>
-            <span>橘隊（下方）</span>
-          </div>
-          <div class="vs-remain-pill">剩餘 <strong id="vs-p1-remaining">15</strong> 張</div>
-          <div id="vs-p1-msg" class="vs-mini-msg">準備搶牌！</div>
-        </div>
-        <div class="vs-dock">
-          <div id="vs-p1-hand" class="hand-tray vs-hand"></div>
-          <button id="vs-p1-draw" class="draw-pile-btn vs-draw-btn" type="button">
-            <div class="pile-stack">
-              <span class="pile-title">抽牌</span>
-              <strong id="vs-p1-pile-count" class="pile-count">10</strong>
-              <span class="pile-sub">最多7張</span>
-            </div>
-          </button>
-        </div>
-      </section>
-
-      <!-- 雙人開局 3-2-1 倒數遮罩 -->
-      <div id="vs-countdown-overlay" class="countdown-overlay hidden">
-        <div class="countdown-box">
-          <div class="countdown-top-copy">預備！準備搶牌</div>
-          <div id="vs-countdown-num" class="countdown-num">3</div>
-          <div class="countdown-bottom-copy">預備！準備搶牌</div>
-        </div>
-      </div>
-    </main>
-
-    <!-- ==================== 視圖 4：多人連線等候室 ==================== -->
+    <!-- ==================== 視圖 3：多人連線等候室 ==================== -->
     <main id="view-online-lobby" class="view view-online-lobby hidden">
       <div class="online-lobby-grid">
         <section class="panel online-room-card">
@@ -309,9 +181,8 @@
             <div class="setup-row">
               <span class="setup-label">每人張數</span>
               <div class="seg-group" id="ol-cards-group">
-                <button type="button" class="seg-btn" data-val="10">10 張快打</button>
-                <button type="button" class="seg-btn active" data-val="15">15 張標準</button>
-                <button type="button" class="seg-btn" data-val="20">20 張耐久</button>
+                <button type="button" class="seg-btn active" data-val="25">25 張標準</button>
+                <button type="button" class="seg-btn" data-val="35">35 張經典</button>
               </div>
             </div>
             <div class="setup-row">
@@ -336,16 +207,22 @@
       <!-- 頂部精簡狀態列 -->
       <header class="ot-topbar">
         <div class="ot-top-left">
-          <button id="btn-ot-leave" class="vs-ctrl-btn" type="button">↩ 離桌</button>
+          <button id="btn-ot-leave" class="vs-ctrl-btn" type="button">↩ 棄權離桌</button>
           <span class="ot-room-pill">房號 <strong id="ot-room-code">0000</strong></span>
           <span id="ot-conn-dot" class="conn-badge compact">🟢</span>
         </div>
         <div id="ot-event-banner" class="ot-event-banner">準備搶牌！</div>
         <div class="ot-top-right">
-          <span id="ot-mode-chip" class="vs-mode-chip">乘除全開・15張</span>
+          <span id="ot-mode-chip" class="vs-mode-chip">乘除全開・25張</span>
           <button id="btn-ot-sound" class="vs-ctrl-btn" type="button" title="音效">🔊</button>
         </div>
       </header>
+
+      <!-- 本桌成員顯目狀態列（顯示所有人、剩餘張數、在線／離線／棄權） -->
+      <section class="ot-roster-bar" aria-label="本桌成員狀態">
+        <span class="ot-roster-title">👥 本桌成員：</span>
+        <div id="ot-roster-list" class="ot-roster-list"></div>
+      </section>
 
       <!-- 麻將式四家牌桌主區 -->
       <div class="ot-table-grid">
@@ -374,7 +251,7 @@
             <span class="dot" id="ot-my-dot"></span>
             <span id="ot-my-name">🦊 橘狐（我）</span>
           </div>
-          <div class="vs-remain-pill">我的剩餘 <strong id="ot-my-remaining">15</strong> 張</div>
+          <div class="vs-remain-pill">我的剩餘 <strong id="ot-my-remaining">25</strong> 張</div>
           <div class="ot-privacy-tag">🔒 僅自己可見</div>
         </div>
         <div class="ot-my-dock">
@@ -382,8 +259,8 @@
           <button id="ot-my-draw" class="draw-pile-btn vs-draw-btn" type="button">
             <div class="pile-stack">
               <span class="pile-title">我的牌堆</span>
-              <strong id="ot-my-pile-count" class="pile-count">10</strong>
-              <span class="pile-sub">最多7張</span>
+              <strong id="ot-my-pile-count" class="pile-count">18</strong>
+              <span class="pile-sub">最多9張</span>
             </div>
           </button>
         </div>
@@ -439,8 +316,8 @@
             </ul>
           </div>
           <div class="rule-block">
-            <h4>3. 出牌與抽牌（方案 A）</h4>
-            <p>看中央牌的<strong>白色算式</strong>，只要手上有一樣<strong>黃色大數字（1～9）</strong>的牌，直接點擊即可搶出！預設顯示 <strong>5 張</strong>手牌，成功出牌自動補滿；無牌可出時點右側<strong>牌堆</strong>可多抽（最多暫時擴充至 <strong>7 張</strong>）。最快出完手牌與牌堆者獲勝！</p>
+            <h4>3. 出牌與抽牌（預設 7 張手牌）</h4>
+            <p>看中央海底公牌的<strong>白色算式</strong>，只要手上有一樣<strong>黃色大數字（1～9）</strong>的牌，直接點擊即可搶出！預設顯示 <strong>7 張</strong>手牌，成功出牌自動補滿到 7 張；無牌可出時點右側<strong>牌堆</strong>可多抽（最多暫時擴充至 <strong>9 張</strong>）。最快出完手牌與牌堆者獲勝！</p>
           </div>
         </div>
         <div class="modal-actions">

@@ -20,10 +20,10 @@
   let vsCountdownHandle = null;
   let vsAcceptInput = false;
 
-  // 雙人開局設定
-  const vsConfig = {
+  // 多人連線預設開局設定
+  const onlineDefaults = {
     opMode: 'all',       // 'mul' | 'mul_div' | 'all'
-    cardsPerPlayer: 15,  // 10 | 15 | 20
+    cardsPerPlayer: 25,  // 25 | 35
     showHint: false
   };
 
@@ -170,13 +170,11 @@
   const topBar = $('top-bar');
   const viewLobby = $('view-lobby');
   const viewSolo = $('view-solo');
-  const viewVersus = $('view-versus');
   const viewOnlineLobby = $('view-online-lobby');
   const viewOnlineTable = $('view-online-table');
 
   const btnHome = $('btn-home');
   const btnSound = $('btn-sound');
-  const btnVsSound = $('btn-vs-sound');
   const btnOtSound = $('btn-ot-sound');
 
   // -------------------- 多人連線狀態 --------------------
@@ -274,11 +272,10 @@
     stopTimers();
     viewLobby.classList.toggle('hidden', name !== 'lobby');
     viewSolo.classList.toggle('hidden', name !== 'solo');
-    viewVersus.classList.toggle('hidden', name !== 'versus');
     viewOnlineLobby.classList.toggle('hidden', name !== 'online-lobby');
     viewOnlineTable.classList.toggle('hidden', name !== 'online-table');
 
-    topBar.classList.toggle('hidden', name === 'versus' || name === 'online-table');
+    topBar.classList.toggle('hidden', name === 'online-table');
     btnHome.classList.toggle('hidden', name === 'lobby' || name === 'online-lobby');
 
     if (name === 'lobby') {
@@ -312,7 +309,6 @@
   function updateLobbyUI() {
     const clearedCount = Object.keys(progress.clearedLevels).length;
     $('stamp-badge').textContent = `${clearedCount}/${E.SOLO_LEVELS.length}`;
-    $('lobby-vs-stats').textContent = `累計對戰：下方橘隊 ${progress.vsWins.p1} 勝 ｜ 上方藍隊 ${progress.vsWins.p2} 勝`;
 
     const listEl = $('solo-level-list');
     listEl.innerHTML = '';
@@ -398,9 +394,12 @@
       renderTargetStrip($('solo-wheel'), state.centerCard);
     }
 
-    // 玩家手牌
+    // 玩家手牌（預設 7 張、8/9 張自動微調寬度）
     const handEl = $('solo-hand');
     handEl.innerHTML = '';
+    handEl.classList.remove('hand-8', 'hand-9');
+    if (player.hand.length === 8) handEl.classList.add('hand-8');
+    if (player.hand.length >= 9) handEl.classList.add('hand-9');
     const hasPlayable = E.hasPlayableCard(player.hand, state.centerCard);
 
     player.hand.forEach(card => {
@@ -462,13 +461,13 @@
     if (!res.ok) {
       SFX.wrong();
       if (res.reason === 'max_hand_has_playable') {
-        $('solo-toast').textContent = '手牌已達 7 張上限，而且手上已經有可以出的牌囉！仔細找找看～';
+        $('solo-toast').textContent = '手牌已達 9 張上限，而且手上已經有可以出的牌囉！仔細找找看～';
       }
       return;
     }
     SFX.draw();
     $('solo-toast').textContent = res.action === 'swap'
-      ? '手牌已滿 7 張且無牌可接，已幫你換一張新牌！'
+      ? '手牌已滿 9 張且無牌可接，已幫你換一張新牌！'
       : `多抽了一張牌（目前手牌 ${currentGame.players[0].hand.length} 張）。`;
     checkAndResolveDeadlock('solo');
     renderSoloGame();
@@ -492,7 +491,7 @@
       { label: '🔄 再練一次', cls: 'pill-btn', onClick: () => { closeModal('modal-victory'); startSoloLevel(lvl.id); } },
       hasNext
         ? { label: `➡ 挑戰第 ${lvl.id + 1} 關`, cls: 'primary-btn', onClick: () => { closeModal('modal-victory'); startSoloLevel(lvl.id + 1); } }
-        : { label: '⚡ 進入雙人對戰', cls: 'primary-btn', onClick: () => { closeModal('modal-victory'); startVersusGame(); } }
+        : { label: '🌐 前往多人連線牌桌', cls: 'primary-btn', onClick: () => { closeModal('modal-victory'); showView('lobby'); } }
     ];
 
     openVictoryModal({
@@ -744,7 +743,7 @@
 
     const cleared = Object.keys(progress.clearedLevels).length;
     $('stamps-summary').textContent =
-      `單人認證進度：${cleared} / ${E.SOLO_LEVELS.length} 章 ｜ 雙人對戰累計：橘隊 ${progress.vsWins.p1} 勝、藍隊 ${progress.vsWins.p2} 勝`;
+      `單人認證進度：${cleared} / ${E.SOLO_LEVELS.length} 章（過關即可前往 2～4 人連線牌桌挑戰！）`;
   }
 
   // -------------------- 教師專區 --------------------
@@ -826,7 +825,6 @@
   function updateSoundIcons() {
     const icon = soundEnabled ? '🔊' : '🔇';
     btnSound.textContent = icon;
-    btnVsSound.textContent = icon;
     if (btnOtSound) btnOtSound.textContent = icon;
   }
 
@@ -918,9 +916,9 @@
     showOnlineEntryError('');
     try {
       const { code, publicState } = await O.createRoom({
-        opMode: vsConfig.opMode,
-        cardsPerPlayer: vsConfig.cardsPerPlayer,
-        showHint: vsConfig.showHint
+        opMode: onlineDefaults.opMode,
+        cardsPerPlayer: onlineDefaults.cardsPerPlayer,
+        showHint: onlineDefaults.showHint
       });
       await enterOnlineRoom(code, publicState);
     } catch (err) {
@@ -1028,6 +1026,7 @@
     renderOnlineTable(pub);
     checkAndSyncMyDeadlock(pub);
     maybeHostResolveDeadlock(pub);
+    maybeAutoWinOnDisconnect(pub);
   }
 
   function renderOnlineLobby(pub) {
@@ -1122,25 +1121,69 @@
   }
 
   function createOpponentCardBox(seat, { isTop = false } = {}) {
+    const presence = O.getSeatPresence(seat);
     const box = document.createElement('div');
-    box.className = 'opp-card-box' + (isTop ? ' is-top' : '');
+    box.className = 'opp-card-box' +
+      (isTop ? ' is-top' : '') +
+      (presence === 'offline' ? ' is-offline' : '') +
+      (presence === 'forfeited' ? ' is-forfeited' : '');
     box.style.borderColor = seat.color;
 
-    const visibleBacks = Math.min(7, Math.max(0, seat.handCount || 0));
+    const visibleBacks = presence === 'forfeited' ? 0 : Math.min(7, Math.max(0, seat.handCount || 0));
     let backsHtml = '';
     for (let i = 0; i < visibleBacks; i++) {
       backsHtml += '<span class="card-back-mini"></span>';
     }
 
+    let statusBadge = '';
+    if (presence === 'forfeited') {
+      statusBadge = '<span class="opp-status-badge forfeited">🏳️ 已棄權</span>';
+    } else if (presence === 'offline') {
+      statusBadge = '<span class="opp-status-badge offline">🔴 離線</span>';
+    } else if (seat.needsDeadlock) {
+      statusBadge = '<span class="opp-deadlock-tag">無牌可出</span>';
+    }
+
     box.innerHTML = `
       <div class="opp-head">
         <span>${seat.name}</span>
-        ${seat.needsDeadlock ? '<span class="opp-deadlock-tag">無牌可出</span>' : ''}
+        ${statusBadge}
       </div>
-      <div class="opp-backs" aria-label="對手隱藏手牌">${backsHtml || '<span class="sub-hint">0 張</span>'}</div>
-      <div class="opp-remain">剩餘 <strong>${seat.totalRemaining || 0}</strong> 張</div>
+      <div class="opp-backs" aria-label="對手隱藏手牌">${presence === 'forfeited' ? '<span class="sub-hint">已離桌</span>' : (backsHtml || '<span class="sub-hint">0 張</span>')}</div>
+      <div class="opp-remain">${presence === 'forfeited' ? '已棄權' : `剩餘 <strong>${seat.totalRemaining || 0}</strong> 張`}</div>
     `;
     return box;
+  }
+
+  function renderOnlineRosterBar(pub) {
+    const listEl = $('ot-roster-list');
+    if (!listEl || !pub) return;
+    const seats = Object.values(pub.seats || {}).sort((a, b) => a.seatIndex - b.seatIndex);
+    listEl.innerHTML = '';
+
+    seats.forEach(seat => {
+      const presence = O.getSeatPresence(seat);
+      const isMe = seat.id === O.myPlayerId;
+      const pill = document.createElement('div');
+      pill.className = 'roster-pill' +
+        (isMe ? ' is-me' : '') +
+        (presence === 'offline' ? ' is-offline' : '') +
+        (presence === 'forfeited' ? ' is-forfeited' : '');
+      pill.style.borderColor = seat.color;
+
+      const statusText = presence === 'forfeited'
+        ? '🏳️ 已棄權'
+        : (presence === 'offline' ? '🔴 離線' : '🟢 在線');
+      const countText = presence === 'forfeited'
+        ? ''
+        : `・${isMe ? (onlineLocal.hand.length + onlineLocal.drawPile.length) : (seat.totalRemaining || 0)}張`;
+
+      pill.innerHTML = `
+        <span>${seat.name}${isMe ? '（我）' : ''}${countText}</span>
+        <span class="roster-status ${presence}">${statusText}</span>
+      `;
+      listEl.appendChild(pill);
+    });
   }
 
   function renderOnlineTable(pub) {
@@ -1153,6 +1196,9 @@
     const modeMeta = E.VERSUS_MODES[meta.opMode] || E.VERSUS_MODES.all;
     $('ot-mode-chip').textContent = `${modeMeta.chip}・${meta.cardsPerPlayer}張`;
     $('ot-event-banner').textContent = meta.lastEvent || '搶牌對戰中！';
+
+    // 顯目本桌成員狀態列
+    renderOnlineRosterBar(pub);
 
     // 依自己座位順時針排列對手（麻將視角：對家在上、上家在左、下家在右）
     const myOrderIdx = seats.findIndex(s => s.id === O.myPlayerId);
@@ -1203,9 +1249,9 @@
 
     const handEl = $('ot-my-hand');
     handEl.innerHTML = '';
-    handEl.classList.remove('hand-6', 'hand-7');
-    if (onlineLocal.hand.length === 6) handEl.classList.add('hand-6');
-    if (onlineLocal.hand.length >= 7) handEl.classList.add('hand-7');
+    handEl.classList.remove('hand-8', 'hand-9');
+    if (onlineLocal.hand.length === 8) handEl.classList.add('hand-8');
+    if (onlineLocal.hand.length >= 9) handEl.classList.add('hand-9');
 
     onlineLocal.hand.forEach(card => {
       const cardEl = createCardElement(card, {
@@ -1252,9 +1298,9 @@
     const seq = (pub.center && pub.center.seq) || 0;
     if (onlineLocal.lastDeadlockSeq === seq) return;
 
-    const seats = Object.values(pub.seats || {});
-    if (seats.length < 2) return;
-    const allStuck = seats.every(s => s.needsDeadlock === true);
+    const onlineSeats = Object.values(pub.seats || {}).filter(s => O.getSeatPresence(s) === 'online');
+    if (onlineSeats.length < 2) return;
+    const allStuck = onlineSeats.every(s => s.needsDeadlock === true);
     if (!allStuck) return;
 
     onlineLocal.lastDeadlockSeq = seq;
@@ -1263,12 +1309,27 @@
       if (!latest || !latest.meta || latest.meta.status !== 'playing') return;
       const latestSeq = (latest.center && latest.center.seq) || 0;
       if (latestSeq !== seq) return;
-      const stillStuck = Object.values(latest.seats || {}).every(s => s.needsDeadlock === true);
+      const latestOnline = Object.values(latest.seats || {}).filter(s => O.getSeatPresence(s) === 'online');
+      const stillStuck = latestOnline.length >= 2 && latestOnline.every(s => s.needsDeadlock === true);
       if (stillStuck) {
         SFX.deadlock();
         O.hostResolveDeadlock(E).catch(() => {});
       }
     }, 450);
+  }
+
+  // 若對局進行中，其他對手皆已棄權或斷線超過 16 秒，僅剩 1 位在線玩家 → 自動終止遊戲並判勝！
+  function maybeAutoWinOnDisconnect(pub) {
+    if (!pub || !pub.meta || pub.meta.status !== 'playing') return;
+    const allSeats = Object.values(pub.seats || {});
+    if (allSeats.length < 2) return;
+
+    const onlineSeats = allSeats.filter(s => O.getSeatPresence(s) === 'online');
+    if (onlineSeats.length === 1 && onlineSeats[0].id === O.myPlayerId) {
+      if (onlineLocal.lastWinnerRoundShown === pub.meta.roundNum) return;
+      onlineLocal.acceptInput = false;
+      O.declareWinner(onlineSeats[0], { reason: 'opponent_left' }).catch(() => {});
+    }
   }
 
   async function handleOnlinePlayCard(card, el) {
@@ -1346,14 +1407,14 @@
       setOnlineFeedback(`多抽了 1 張（目前手牌 ${onlineLocal.hand.length} 張）`);
     } else if (centerCard && E.hasPlayableCard(onlineLocal.hand, centerCard)) {
       SFX.wrong();
-      setOnlineFeedback('手牌已滿 7 張，手上已經有可出的牌囉！');
+      setOnlineFeedback('手牌已滿 9 張，手上已經有可出的牌囉！');
       return;
     } else {
       const cycled = onlineLocal.hand.shift();
       onlineLocal.drawPile.unshift(cycled);
       onlineLocal.hand.push(onlineLocal.drawPile.pop());
       SFX.draw();
-      setOnlineFeedback('已滿 7 張且無牌可接，幫你換了 1 張新牌！');
+      setOnlineFeedback('已滿 9 張且無牌可接，幫你換了 1 張新牌！');
     }
 
     const needs = computeMyNeedsDeadlock(centerCard);
@@ -1371,13 +1432,20 @@
     const meta = pub.meta;
     const isHost = meta.hostId === O.myPlayerId;
     const isWinner = meta.winnerId === O.myPlayerId;
+    const isForfeitWin = meta.winReason === 'opponent_left';
+
     const seats = Object.values(pub.seats || {}).sort((a, b) => (a.totalRemaining || 0) - (b.totalRemaining || 0));
-    const standings = seats.map(s => `${s.name}（剩 ${s.totalRemaining || 0} 張・累計 ${s.wins || 0} 勝）`).join(' ｜ ');
+    const onlineCount = seats.filter(s => O.getSeatPresence(s) === 'online').length;
+    const standings = seats.map(s => {
+      const p = O.getSeatPresence(s);
+      const tag = p === 'forfeited' ? '🏳️已棄權' : (p === 'offline' ? '🔴離線' : `剩 ${s.totalRemaining || 0} 張`);
+      return `${s.name}（${tag}・累計 ${s.wins || 0} 勝）`;
+    }).join(' ｜ ');
 
     const actions = [
       { label: '↩ 離開牌桌', cls: 'pill-btn', onClick: () => handleOnlineLeave() }
     ];
-    if (isHost) {
+    if (isHost && onlineCount >= 2) {
       actions.push({
         label: '⚡ 原桌再來一局',
         cls: 'primary-btn',
@@ -1391,23 +1459,24 @@
       });
     }
 
+    const titleText = isForfeitWin
+      ? `🏆 ${meta.winnerName} 獲勝！（對手已棄權／離線）`
+      : `🏆 ${meta.winnerName} 率先出完獲勝！`;
+
+    const suffix = isHost
+      ? (onlineCount < 2 ? '（目前在線不足 2 人，請離開牌桌或重新邀人）' : '')
+      : (onlineCount >= 2 ? '（等待房主開下一局，或按離開牌桌）' : '');
+
     openVictoryModal({
       stampText: isWinner ? '本桌冠軍' : `${meta.winnerName}勝`,
-      title: `🏆 ${meta.winnerName} 率先出完獲勝！`,
-      desc: `${standings}${isHost ? '' : '（等待房主開下一局，或按離開牌桌）'}`,
+      title: titleText,
+      desc: `${standings}${suffix}`,
       actions
     });
   }
 
   function initEvents() {
-    bindSegmentedGroup('vs-opmode-group', val => { vsConfig.opMode = val; });
-    bindSegmentedGroup('vs-cards-group', val => { vsConfig.cardsPerPlayer = Number(val); });
-    bindSegmentedGroup('vs-hint-group', val => { vsConfig.showHint = val === 'true'; });
-
-    $('btn-start-versus').addEventListener('click', startVersusGame);
     btnHome.addEventListener('click', () => showView('lobby'));
-    $('btn-vs-exit').addEventListener('click', () => showView('lobby'));
-    $('btn-vs-restart').addEventListener('click', startVersusGame);
 
     $('btn-solo-restart').addEventListener('click', () => {
       if (currentGame && currentGame.mode === 'solo') startSoloLevel(currentGame.levelId);
@@ -1422,22 +1491,11 @@
       handleSoloDraw();
     });
 
-    $('vs-p1-draw').addEventListener('pointerdown', ev => {
-      ev.preventDefault();
-      handleVersusDraw(0);
-    });
-
-    $('vs-p2-draw').addEventListener('pointerdown', ev => {
-      ev.preventDefault();
-      handleVersusDraw(1);
-    });
-
     const toggleSound = () => {
       soundEnabled = !soundEnabled;
       updateSoundIcons();
     };
     btnSound.addEventListener('click', toggleSound);
-    btnVsSound.addEventListener('click', toggleSound);
     if (btnOtSound) btnOtSound.addEventListener('click', toggleSound);
 
     // 多人連線牌桌事件
@@ -1449,7 +1507,14 @@
 
     $('btn-ol-leave').addEventListener('click', handleOnlineLeave);
     $('btn-ot-leave').addEventListener('click', () => {
-      if (confirm('確定要離開這張連線牌桌嗎？')) handleOnlineLeave();
+      if (confirm('確定要棄權並離開這張連線牌桌嗎？')) handleOnlineLeave();
+    });
+
+    // 若玩家直接關掉分頁或切換離開網頁，發送 keepalive 請求標記棄權
+    window.addEventListener('pagehide', () => {
+      if (onlineLocal.active) {
+        O.leaveRoom({ keepalive: true });
+      }
     });
 
     $('btn-ol-copy-link').addEventListener('click', async () => {

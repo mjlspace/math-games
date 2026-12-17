@@ -8,18 +8,18 @@
    ========================================================= */
 
 window.SevenDateNineEngine = (() => {
-  const BASE_HAND_SIZE = 5;
-  const MAX_HAND_SIZE = 7;
+  const BASE_HAND_SIZE = 7;
+  const MAX_HAND_SIZE = 9;
 
-  // 單人暖身 3 關定義（逐關解鎖、無 AI 搶牌壓力）
+  // 單人暖身 3 關定義（逐關解鎖、預設 7 張手牌、最多抽至 9 張）
   const SOLO_LEVELS = [
     {
       id: 1,
       title: '第 1 關｜乘法拆位入門',
       shortTitle: '乘法拆位',
-      desc: '純九九乘法牌（8 張），開啟乘積拆解提示：算出積後，接十位數或個位數（如 6×7=42 → 接 4 或 2；20 只接 2）。',
+      desc: '純九九乘法牌（15 張），開啟乘積拆解提示：算出積後，接十位數或個位數（如 6×7=42 → 接 4 或 2；20 只接 2）。',
       types: ['mul'],
-      totalCards: 8,
+      totalCards: 15,
       defaultHint: true,
       highlightPlayable: true,
       stampText: '乘法神算手'
@@ -28,9 +28,9 @@ window.SevenDateNineEngine = (() => {
       id: 2,
       title: '第 2 關｜整除與餘數挑戰',
       shortTitle: '整除＋餘數',
-      desc: '加入綠色「整除牌」（接商）與紅色「餘數除法牌」（接商或餘數），共 10 張，附可開關的拆解提示。',
+      desc: '加入綠色「整除牌」（接商）與紅色「餘數除法牌」（接商或餘數），共 20 張，附可開關的拆解提示。',
       types: ['div', 'rem'],
-      totalCards: 10,
+      totalCards: 20,
       defaultHint: true,
       highlightPlayable: false,
       stampText: '除法小達人'
@@ -39,9 +39,9 @@ window.SevenDateNineEngine = (() => {
       id: 3,
       title: '第 3 關｜乘除混合實戰',
       shortTitle: '乘除實戰',
-      desc: '預設關閉提示，完整三色「乘法＋整除＋餘數」混合牌組出完 12 張！過關獲得認證章即可挑戰雙人對戰！',
+      desc: '預設關閉提示，完整三色「乘法＋整除＋餘數」出完 25 張標準牌組！過關獲得認證章即可挑戰多人連線對戰！',
       types: ['mul', 'div', 'rem'],
-      totalCards: 12,
+      totalCards: 25,
       defaultHint: false,
       highlightPlayable: false,
       stampText: '乘除急轉彎'
@@ -424,7 +424,7 @@ window.SevenDateNineEngine = (() => {
   }
 
   // 建立多人連線發牌結果（供房主發牌用，每位玩家各自領取自己的 hand + drawPile）
-  function createOnlineDeal(playerIds, { opMode = 'all', cardsPerPlayer = 15 } = {}) {
+  function createOnlineDeal(playerIds, { opMode = 'all', cardsPerPlayer = 25 } = {}) {
     const modeCfg = VERSUS_MODES[opMode] || VERSUS_MODES.all;
     const needed = cardsPerPlayer * Math.max(2, playerIds.length) + 36;
     const fullDeck = buildDeck(modeCfg.types, needed);

@@ -7,6 +7,8 @@ window.OnlineRoomClient = (() => {
   const DB_BASE = 'https://math-games-room-default-rtdb.asia-southeast1.firebasedatabase.app';
   const ROOM_TTL_MS = 2 * 60 * 60 * 1000; // 2 小時過期房間可回收
   const MAX_SEATS = 4;
+  const HEARTBEAT_INTERVAL_MS = 5000;     // 每 5 秒回報一次在線心跳
+  const OFFLINE_TIMEOUT_MS = 16000;       // 超過 16 秒沒心跳視為離線
 
   const SEAT_PROFILES = [
     { seatIndex: 0, name: '🦊 橘狐', color: '#d96b43', bg: '#fdece4' },
@@ -35,6 +37,7 @@ window.OnlineRoomClient = (() => {
   let activeRoomCode = null;
   let sseSource = null;
   let pollTimer = null;
+  let heartbeatTimer = null;
   let publicState = null;
   let onStateChange = null;
   let onConnectionChange = null;
@@ -121,10 +124,24 @@ window.OnlineRoomClient = (() => {
       clearInterval(pollTimer);
       pollTimer = null;
     }
+    if (heartbeatTimer) {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+    }
     activeRoomCode = null;
     publicState = null;
     hostReserveDeck = [];
     if (onConnectionChange) onConnectionChange('disconnected');
+  }
+
+  // 判斷某個座位目前的在線狀態：'online' | 'offline' | 'forfeited'
+  function getSeatPresence(seat, now = Date.now()) {
+    if (!seat) return 'offline';
+    if (seat.status === 'forfeited') return 'forfeited';
+    if (seat.id === myPlayerId) return 'online';
+    const last = seat.lastSeen || seat.joinedAt || 0;
+    if (now - last > OFFLINE_TIMEOUT_MS) return 'offline';
+    return 'online';
   }
 
   function subscribeRoom(code, stateCb, connCb) {
@@ -164,7 +181,16 @@ window.OnlineRoomClient = (() => {
       };
     }
 
-    // 安全備援輪詢（每 3.5 秒確認同步，避免 iPad Safari 切背景後 SSE 漏訊）
+    // 定期回報在線心跳（每 5 秒）
+    heartbeatTimer = setInterval(() => {
+      if (!activeRoomCode) return;
+      rtdbPatch(roomUrl(activeRoomCode, `public/seats/${myPlayerId}`), {
+        lastSeen: Date.now(),
+        status: 'online'
+      }).catch(() => {});
+    }, HEARTBEAT_INTERVAL_MS);
+
+    // 安全備援輪詢（每 3 秒確認同步與檢查對手離線逾時）
     pollTimer = setInterval(async () => {
       if (!activeRoomCode) return;
       try {
@@ -175,7 +201,7 @@ window.OnlineRoomClient = (() => {
           if (onConnectionChange) onConnectionChange('connected');
         }
       } catch { /* ignore transient offline */ }
-    }, 3500);
+    }, 3000);
   }
 
   // 隨機產生 4 碼房號（避開 2 小時內仍在使用的房間）
@@ -191,7 +217,7 @@ window.OnlineRoomClient = (() => {
   }
 
   // 房主建立新牌桌
-  async function createRoom({ opMode = 'all', cardsPerPlayer = 15, showHint = false } = {}) {
+  async function createRoom({ opMode = 'all', cardsPerPlayer = 25, showHint = false } = {}) {
     const code = await generateFreeRoomCode();
     const now = Date.now();
     const profile = SEAT_PROFILES[0];
@@ -222,7 +248,9 @@ window.OnlineRoomClient = (() => {
           totalRemaining: 0,
           needsDeadlock: false,
           wins: 0,
-          joinedAt: now
+          status: 'online',
+          joinedAt: now,
+          lastSeen: now
         }
       }
     };
@@ -279,7 +307,9 @@ window.OnlineRoomClient = (() => {
       totalRemaining: 0,
       needsDeadlock: false,
       wins: 0,
-      joinedAt: now
+      status: 'online',
+      joinedAt: now,
+      lastSeen: now
     };
 
     await rtdbPut(roomUrl(code, `public/seats/${myPlayerId}`), newSeat);
@@ -325,15 +355,20 @@ window.OnlineRoomClient = (() => {
     // 1. 寫入每位玩家的專屬初始牌組（各自只讀自己的節點）
     await rtdbPut(roomUrl(activeRoomCode, 'decks'), deal.decks);
 
-    // 2. 更新每位玩家的公開剩餘張數
+    // 2. 更新每位玩家的公開剩餘張數（只納入目前在線未棄權的玩家；或重啟時全員恢復上線狀態）
+    const activeSeatList = seatList.filter(s => getSeatPresence(s) === 'online');
+    const dealList = activeSeatList.length >= 2 ? activeSeatList : seatList;
     const nextSeats = {};
-    seatList.forEach(s => {
+    dealList.forEach(s => {
       const d = deal.decks[s.id];
+      if (!d) return;
       nextSeats[s.id] = Object.assign({}, s, {
         handCount: d.hand.length,
         pileCount: d.drawPile.length,
         totalRemaining: d.hand.length + d.drawPile.length,
-        needsDeadlock: false
+        needsDeadlock: false,
+        status: 'online',
+        lastSeen: Date.now()
       });
     });
 
@@ -432,29 +467,41 @@ window.OnlineRoomClient = (() => {
       handCount,
       pileCount,
       totalRemaining: handCount + pileCount,
-      needsDeadlock: Boolean(needsDeadlock)
+      needsDeadlock: Boolean(needsDeadlock),
+      status: 'online',
+      lastSeen: Date.now()
     }).catch(() => {});
   }
 
-  // 宣告獲勝
-  async function declareWinner(mySeat) {
-    if (!activeRoomCode) return;
+  // 宣告獲勝（支援一般出完獲勝或對手全數棄權／離線自動判勝）
+  async function declareWinner(winnerSeat, { reason = 'cleared' } = {}) {
+    if (!activeRoomCode || !winnerSeat) return;
     const now = Date.now();
-    const nextWins = (mySeat.wins || 0) + 1;
-    await rtdbPatch(roomUrl(activeRoomCode, `public/seats/${myPlayerId}`), {
-      handCount: 0,
-      pileCount: 0,
-      totalRemaining: 0,
+    const nextWins = (winnerSeat.wins || 0) + 1;
+    const isForfeitWin = reason === 'opponent_left';
+
+    const seatPatch = {
+      wins: nextWins,
       needsDeadlock: false,
-      wins: nextWins
-    });
+      lastSeen: now
+    };
+    if (!isForfeitWin) {
+      seatPatch.handCount = 0;
+      seatPatch.pileCount = 0;
+      seatPatch.totalRemaining = 0;
+    }
+
+    await rtdbPatch(roomUrl(activeRoomCode, `public/seats/${winnerSeat.id}`), seatPatch);
     await rtdbPatch(roomUrl(activeRoomCode, 'public/meta'), {
       status: 'finished',
-      winnerId: myPlayerId,
-      winnerName: mySeat.name,
+      winnerId: winnerSeat.id,
+      winnerName: winnerSeat.name,
+      winReason: reason,
       finishedAt: now,
       updatedAt: now,
-      lastEvent: `🏆 ${mySeat.name} 率先出完手牌獲勝！`
+      lastEvent: isForfeitWin
+        ? `🏆 對手皆已棄權或離線，${winnerSeat.name} 自動獲勝！`
+        : `🏆 ${winnerSeat.name} 率先出完手牌獲勝！`
     });
   }
 
@@ -493,36 +540,100 @@ window.OnlineRoomClient = (() => {
     });
   }
 
-  // 離開牌桌
-  async function leaveRoom() {
+  // 離開牌桌（若對局進行中則標記為「已棄權」保留紀錄，讓對手看到明確標示並可自動判勝）
+  async function leaveRoom({ keepalive = false } = {}) {
     const code = activeRoomCode;
     const pub = publicState;
     disconnect();
     if (!code || !pub) return;
 
     const seats = pub.seats || {};
-    const remainingIds = Object.keys(seats).filter(id => id !== myPlayerId);
+    const mySeat = seats[myPlayerId];
+    const meta = pub.meta || {};
+    const now = Date.now();
 
+    const remainingOnline = Object.values(seats)
+      .filter(s => s.id !== myPlayerId && getSeatPresence(s, now) === 'online')
+      .sort((a, b) => a.seatIndex - b.seatIndex);
+
+    // 遊戲進行中主動離桌 → 標記棄權（不直接蒸發），若只剩 1 位在線對手則直接判該對手勝
+    if (mySeat && (meta.status === 'playing' || meta.status === 'countdown')) {
+      const seatPatch = {
+        status: 'forfeited',
+        needsDeadlock: false,
+        forfeitedAt: now
+      };
+      const metaPatch = {
+        updatedAt: now,
+        lastEvent: `🏳️ ${mySeat.name} 已棄權離桌！`
+      };
+
+      if (meta.hostId === myPlayerId && remainingOnline.length > 0) {
+        metaPatch.hostId = remainingOnline[0].id;
+      }
+
+      if (remainingOnline.length === 1) {
+        const soleWinner = remainingOnline[0];
+        metaPatch.status = 'finished';
+        metaPatch.winnerId = soleWinner.id;
+        metaPatch.winnerName = soleWinner.name;
+        metaPatch.winReason = 'opponent_left';
+        metaPatch.finishedAt = now;
+        metaPatch.lastEvent = `🏳️ ${mySeat.name} 已棄權，${soleWinner.name} 自動獲勝！`;
+
+        fetch(roomUrl(code, `public/seats/${soleWinner.id}`), {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ wins: (soleWinner.wins || 0) + 1 }),
+          keepalive
+        }).catch(() => {});
+      }
+
+      await fetch(roomUrl(code, `public/seats/${myPlayerId}`), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(seatPatch),
+        keepalive
+      }).catch(() => {});
+
+      await fetch(roomUrl(code, 'public/meta'), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(metaPatch),
+        keepalive
+      }).catch(() => {});
+      return;
+    }
+
+    // 等候室或已結束狀態離開 → 移除座位；若已無人則清空房間
+    const remainingIds = Object.keys(seats).filter(id => id !== myPlayerId);
     if (remainingIds.length === 0) {
-      // 最後一人離開，直接清空房間
       await rtdbDelete(roomUrl(code));
       return;
     }
 
-    await rtdbDelete(roomUrl(code, `public/seats/${myPlayerId}`));
-    // 若房主離開，自動交接給下一位座位玩家
-    if (pub.meta && pub.meta.hostId === myPlayerId) {
-      const nextHost = remainingIds
-        .map(id => seats[id])
-        .sort((a, b) => a.seatIndex - b.seatIndex)[0];
-      if (nextHost) {
-        await rtdbPatch(roomUrl(code, 'public/meta'), {
-          hostId: nextHost.id,
-          updatedAt: Date.now(),
-          lastEvent: `房主已離席，由 ${nextHost.name} 接任房主。`
-        });
-      }
+    await fetch(roomUrl(code, `public/seats/${myPlayerId}`), {
+      method: 'DELETE',
+      keepalive
+    }).catch(() => {});
+
+    const nextHost = remainingIds
+      .map(id => seats[id])
+      .sort((a, b) => a.seatIndex - b.seatIndex)[0];
+    const metaPatch = {
+      updatedAt: now,
+      lastEvent: mySeat ? `${mySeat.name} 離開了牌桌。` : '有玩家離開了牌桌。'
+    };
+    if (meta.hostId === myPlayerId && nextHost) {
+      metaPatch.hostId = nextHost.id;
+      metaPatch.lastEvent = `房主已離席，由 ${nextHost.name} 接任房主。`;
     }
+    await fetch(roomUrl(code, 'public/meta'), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(metaPatch),
+      keepalive
+    }).catch(() => {});
   }
 
   return {
@@ -531,6 +642,7 @@ window.OnlineRoomClient = (() => {
     MAX_SEATS,
     getActiveRoomCode: () => activeRoomCode,
     getPublicState: () => publicState,
+    getSeatPresence,
     createRoom,
     joinRoom,
     subscribeRoom,

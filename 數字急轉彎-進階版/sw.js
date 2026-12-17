@@ -1,4 +1,4 @@
-const CACHE_NAME = 'seven-date-nine-adv-math-game-v2';
+const CACHE_NAME = 'seven-date-nine-adv-math-game-v4';
 const ASSETS = [
   './',
   './index.html',
