@@ -3,18 +3,18 @@
    ========================================================= */
 
 window.SevenAteNineEngine = (() => {
-  const BASE_HAND_SIZE = 5;
-  const MAX_HAND_SIZE = 7;
+  const BASE_HAND_SIZE = 7;
+  const MAX_HAND_SIZE = 9;
 
-  // 單人暖身 3 關定義（無 AI 搶牌壓力，建立規則與信心）
+  // 單人暖身 3 關定義（預設 7 張手牌、最多抽至 9 張）
   const SOLO_LEVELS = [
     {
       id: 1,
       title: '第 1 關｜認識 ±1 與循環',
       shortTitle: '認識 ±1',
-      desc: '只有綠色 ±1 牌，搭配 1～10 循環數軸與算式提示，輕鬆掌握 1↔10 首尾相接！',
+      desc: '只有綠色 ±1 牌（15 張），搭配 1～10 循環數軸與算式提示，輕鬆掌握 1↔10 首尾相接！',
       mods: [1],
-      totalCards: 8,
+      totalCards: 15,
       showWheel: true,
       showFormula: true,
       stampText: '±1 入門達人'
@@ -23,9 +23,9 @@ window.SevenAteNineEngine = (() => {
       id: 2,
       title: '第 2 關｜挑戰 ±2 與 ±3',
       shortTitle: '進階 ±2/±3',
-      desc: '加入藍紫 ±2 與紅色 ±3 完整三色牌組，搭配循環數軸練習跨過 10 與小於 1 的計算。',
+      desc: '加入藍紫 ±2 與紅色 ±3 完整三色牌組（20 張），搭配循環數軸練習跨過 10 與小於 1 的計算。',
       mods: [1, 2, 3],
-      totalCards: 10,
+      totalCards: 20,
       showWheel: true,
       showFormula: false,
       stampText: '三色心算師'
@@ -34,9 +34,9 @@ window.SevenAteNineEngine = (() => {
       id: 3,
       title: '第 3 關｜獨立實戰熱身',
       shortTitle: '獨立熱身',
-      desc: '關閉輔助提示，獨立出完 12 張完整牌組！過關就能拿到「規則上手認證章」挑戰雙人對戰！',
+      desc: '關閉輔助提示，獨立出完 25 張標準牌組！過關就能拿到「急轉彎認證章」挑戰多人連線對戰！',
       mods: [1, 2, 3],
-      totalCards: 12,
+      totalCards: 25,
       showWheel: false,
       showFormula: false,
       stampText: '急轉彎認證'
@@ -246,14 +246,16 @@ window.SevenAteNineEngine = (() => {
     return { ok: true, action: 'swap', card: drawn };
   }
 
-  // 檢查是否進入無法繼續的死局（所有玩家手牌皆無合法牌，且皆已無牌可抽）
+  // 檢查是否進入無法繼續的死局（所有玩家手牌皆無合法牌，且牌堆已空或已達 9 張上限連牌堆也無解）
   function isDeadlock(state) {
     if (state.finished) return false;
     return state.players.every(p => {
       if (hasPlayableCard(p.hand, state.centerCard)) return false;
-      // 只要牌堆還有牌，玩家就還能抽（或換牌）
-      if (p.drawPile.length > 0) return false;
-      return true;
+      if (p.drawPile.length === 0) return true;
+      if (p.hand.length >= MAX_HAND_SIZE && !hasPlayableCard(p.drawPile, state.centerCard)) {
+        return true;
+      }
+      return false;
     });
   }
 
@@ -284,6 +286,29 @@ window.SevenAteNineEngine = (() => {
     return player.hand.length + player.drawPile.length;
   }
 
+  // 建立多人連線發牌結果（供房主發牌用，每位玩家各自領取 7 張手牌 + 牌堆）
+  function createOnlineDeal(playerIds, { difficulty = 'standard', cardsPerPlayer = 25 } = {}) {
+    const mods = difficulty === 'easy' ? [1, 2] : [1, 2, 3];
+    const needed = cardsPerPlayer * Math.max(2, playerIds.length) + 36;
+    const fullDeck = buildDeck(mods, needed);
+    const centerCard = fullDeck.pop();
+
+    const decks = {};
+    playerIds.forEach(pid => {
+      const cards = fullDeck.splice(0, cardsPerPlayer);
+      decks[pid] = {
+        hand: cards.splice(0, Math.min(BASE_HAND_SIZE, cards.length)),
+        drawPile: cards
+      };
+    });
+
+    return {
+      centerCard,
+      decks,
+      reserve: fullDeck
+    };
+  }
+
   return {
     BASE_HAND_SIZE,
     MAX_HAND_SIZE,
@@ -292,8 +317,10 @@ window.SevenAteNineEngine = (() => {
     getValidTargets,
     canPlayCard,
     hasPlayableCard,
+    buildDeck,
     createSoloGame,
     createVersusGame,
+    createOnlineDeal,
     attemptPlayCard,
     drawExtraCard,
     isDeadlock,
