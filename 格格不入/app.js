@@ -61,6 +61,7 @@ const App = {
   builtBoardSize: 0,
 
   // 介面狀態
+  gameStarted: false,        // 是否已由使用者選定模式並開始對局（未選前不啟動倒數）
   turnHintActive: false,     // 本回合是否已開啟角點提示
   turnStartTime: 0,          // 本回合人類開始思考的時間戳
   hintTimer: null,           // 倒數計時器
@@ -110,28 +111,30 @@ const App = {
     // 檢查網址是否帶有 ?room=XXXX（掃 QR Code 自動加入房間）
     const urlRoom = new URLSearchParams(location.search).get('room');
     if (urlRoom && /^\d{4}$/.test(urlRoom.trim())) {
-      this._startSoloGame('4p', 'ai-normal', '玩家 1', false);
+      this._prepareIdleBoard();
       this._setupResizeObserver();
       this._joinOnlineRoom(urlRoom.trim());
       return;
     }
 
-    // 嘗試載入單人存檔；若無則建立預設單人局並顯示模式選擇視窗
-    const saved = localStorage.getItem(SAVE_KEY);
-    let restored = false;
-    if (saved) {
-      restored = this.engine.deserialize(saved);
-    }
-
-    if (restored && !this.engine.gameOver) {
-      this._onGameStateChanged({ autoSelect: true });
-      this.showToast('已還原上次未完成的單人對局', 'success');
-    } else {
-      this._startSoloGame('4p', 'ai-normal', '玩家 1', false);
-      this.openSetupModal('online');
-    }
-
+    // 每次進入一律先讓使用者選擇「多人連線」或「單人練習」，不自動直接開局
+    this._prepareIdleBoard();
     this._setupResizeObserver();
+    this.openSetupModal('online');
+  },
+
+  /** 初始化背景預覽棋盤（尚未開始對局，不啟動倒數與自動存檔） */
+  _prepareIdleBoard() {
+    this._cancelAI();
+    this.gameStarted = false;
+    this.isOnlineMode = false;
+    this.engine.reset('4p', [
+      { name: '玩家 1', type: 'human' },
+      { name: '電腦小黃', type: 'ai-normal' },
+      { name: '電腦小紅', type: 'ai-normal' },
+      { name: '電腦小綠', type: 'ai-normal' }
+    ], this._getHintOptions());
+    this._onGameStateChanged({ autoSelect: false });
   },
 
   _cacheDom() {
@@ -195,6 +198,7 @@ const App = {
       soloModeSelector: document.getElementById('soloModeSelector'),
       soloAiDiffSelector: document.getElementById('soloAiDiffSelector'),
       inputSoloName: document.getElementById('inputSoloName'),
+      btnResumeSolo: document.getElementById('btnResumeSolo'),
       btnStartSolo: document.getElementById('btnStartSolo'),
       setupHintSummaryText: document.getElementById('setupHintSummaryText'),
       btnOpenTeacherFromSetup: document.getElementById('btnOpenTeacherFromSetup'),
@@ -409,6 +413,20 @@ const App = {
       });
     });
 
+    this.dom.btnResumeSolo.addEventListener('click', () => {
+      const saved = localStorage.getItem(SAVE_KEY);
+      if (!saved) return;
+      if (this.isOnlineMode) this._exitOnlineCleanly();
+      if (this.engine.deserialize(saved) && !this.engine.gameOver) {
+        this.gameStarted = true;
+        this.isOnlineMode = false;
+        this.dom.setupModal.classList.add('hidden');
+        SoundFX.click();
+        this._onGameStateChanged({ autoSelect: true });
+        this.showToast('已還原上次未完成的單人對局！', 'success');
+      }
+    });
+
     this.dom.btnStartSolo.addEventListener('click', () => {
       if (this.isOnlineMode) this._exitOnlineCleanly();
       const name = (this.dom.inputSoloName.value || '').trim() || '玩家 1';
@@ -587,9 +605,27 @@ const App = {
     this.dom.setupHintSummaryText.textContent = this._formatHintSummary();
     this.dom.onlineEntryError.classList.add('hidden');
     this._renderOnlineSetupOptions();
+    this._updateResumeSoloButton();
     const tab = defaultTab || (this.isOnlineMode ? 'online' : 'online');
     this._switchSetupTab(tab);
     this.dom.setupModal.classList.remove('hidden');
+  },
+
+  _updateResumeSoloButton() {
+    if (!this.dom.btnResumeSolo) return;
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (d && !d.gameOver && (d.moveCount || 0) > 0) {
+          const cfg = MODE_CONFIGS[d.modeId] || MODE_CONFIGS['4p'];
+          this.dom.btnResumeSolo.textContent = `▶️ 繼續上次未完成的單人對局（${cfg.shortLabel}・已下 ${d.moveCount} 手）`;
+          this.dom.btnResumeSolo.classList.remove('hidden');
+          return;
+        }
+      }
+    } catch {}
+    this.dom.btnResumeSolo.classList.add('hidden');
   },
 
   _switchSetupTab(tab) {
@@ -620,6 +656,7 @@ const App = {
 
   _startSoloGame(modeId, aiDiff, playerName, notify = true) {
     this._cancelAI();
+    this.gameStarted = true;
     this.isOnlineMode = false;
     const hintOpts = this._getHintOptions();
     const name = (playerName || '').trim() || '玩家 1';
@@ -865,6 +902,7 @@ const App = {
     }
 
     // 對局進行中或已結束
+    this.gameStarted = true;
     this.dom.lobbyModal.classList.add('hidden');
     if (state.game && state.game.engineJson) {
       const seq = state.game.moveSeq || 0;
@@ -1109,7 +1147,9 @@ const App = {
     this._renderFooterStatus();
     this._updatePreviewOverlay();
 
-    if (this.engine.gameOver) {
+    if (!this.gameStarted) {
+      this.dom.statusText.textContent = '請點選右上角「🎮 新局」選擇多人連線或單人練習';
+    } else if (this.engine.gameOver) {
       this.dom.gameoverBanner.classList.remove('hidden');
       const top = this.engine.getRankings()[0];
       this.dom.gameoverBannerText.textContent = `🏆 遊戲結束！${top.player.name} 勝出（剩 ${top.remainingSquares} 格）`;
@@ -1347,7 +1387,9 @@ const App = {
 
     this.dom.turnDot.style.background = colorDef.hex;
 
-    if (this.engine.gameOver) {
+    if (!this.gameStarted) {
+      this.dom.statusText.textContent = '請點選右上角「🎮 新局」選擇多人連線或單人練習';
+    } else if (this.engine.gameOver) {
       const top = this.engine.getRankings()[0];
       this.dom.statusText.textContent = `遊戲結束！冠軍：${top.player.name}（剩 ${top.remainingSquares} 格）`;
     } else if (!this._isHumanTurn()) {
@@ -1385,7 +1427,7 @@ const App = {
     this.turnStartTime = Date.now();
     this._updateHintButtonUI();
 
-    if (!this.engine.gameOver && this._isHumanTurn() && this.engine.hintLimit !== 0) {
+    if (this.gameStarted && !this.engine.gameOver && this._isHumanTurn() && this.engine.hintLimit !== 0) {
       this.hintTimer = setInterval(() => {
         this._updateHintButtonUI();
       }, 500);
@@ -1410,7 +1452,7 @@ const App = {
       return;
     }
 
-    if (this.engine.gameOver || !this._isHumanTurn()) {
+    if (!this.gameStarted || this.engine.gameOver || !this._isHumanTurn()) {
       btn.classList.add('hint-disabled');
       btn.textContent = '💡 角點提示';
       return;
@@ -1496,7 +1538,7 @@ const App = {
 
   /* ===================== 選牌與旋轉翻轉 ===================== */
   _isHumanTurn() {
-    if (this.engine.gameOver) return false;
+    if (!this.gameStarted || this.engine.gameOver) return false;
     const p = this.engine.getCurrentPlayer();
     if (!p) return false;
     if (this.isOnlineMode) {

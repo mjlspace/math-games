@@ -1,16 +1,16 @@
-const CACHE_NAME = 'blokus-math-game-v9';
+const CACHE_NAME = 'blokus-math-game-v10';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css',
-  './pieces.js',
-  './engine.js',
-  './ai.js',
-  './online.js',
-  './app.js',
+  './styles.css?v=10',
+  './pieces.js?v=10',
+  './engine.js?v=10',
+  './ai.js?v=10',
+  './online.js?v=10',
+  './app.js?v=10',
   './manifest.json',
   './icon.svg',
-  '../qr.js'
+  '../qr.js?v=10'
 ];
 
 self.addEventListener('install', event => {

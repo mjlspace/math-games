@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=10" />
 </head>
 <body>
   <div class="app-shell">
@@ -177,6 +177,8 @@
 
         <!-- Tab 2: Solo vs AI -->
         <div id="setupTabSolo" class="setup-tab-pane hidden">
+          <button type="button" class="btn-secondary btn-full hidden" id="btnResumeSolo">▶️ 繼續上次未完成的單人對局</button>
+
           <div class="setup-section">
             <div class="section-label">選擇單人練習模式</div>
             <div class="solo-mode-grid" id="soloModeSelector">
@@ -387,11 +389,11 @@
     </div>
   </div>
 
-  <script src="../qr.js"></script>
-  <script src="./pieces.js"></script>
-  <script src="./engine.js"></script>
-  <script src="./ai.js"></script>
-  <script src="./online.js"></script>
-  <script src="./app.js"></script>
+  <script src="../qr.js?v=10"></script>
+  <script src="./pieces.js?v=10"></script>
+  <script src="./engine.js?v=10"></script>
+  <script src="./ai.js?v=10"></script>
+  <script src="./online.js?v=10"></script>
+  <script src="./app.js?v=10"></script>
 </body>
 </html>
