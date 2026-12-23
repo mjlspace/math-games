@@ -84,6 +84,7 @@
           </div>
           <div class="footer-btns">
             <button class="btn-secondary" id="btnUndo" title="復原上一手 (Z)">↶ 復原</button>
+            <button class="btn-secondary hidden" id="btnLeaveOnline" title="離開連線房間">🚪 離開</button>
             <button class="btn-secondary" id="btnPass" title="放棄此顏色本局後續行動">⏭ 跳過</button>
           </div>
         </div>
@@ -123,41 +124,87 @@
   <!-- Floating Toast -->
   <div class="toast hidden" id="toast"></div>
 
-  <!-- Setup / New Game Modal -->
+  <!-- Setup / Mode Selection Modal (Online 2~4P + Solo vs AI; Local Pass-and-Play Removed) -->
   <div class="modal-backdrop hidden" id="setupModal" role="dialog" aria-modal="true" aria-labelledby="setupTitle">
     <div class="modal-card modal-setup">
       <div class="modal-header">
-        <h2 id="setupTitle">🎮 開啟新局設定</h2>
+        <h2 id="setupTitle">🎮 選擇遊戲模式</h2>
         <button class="close-btn" id="btnCloseSetup" aria-label="關閉">✕</button>
       </div>
       <div class="modal-body">
-        <!-- Quick Presets -->
-        <div class="setup-section">
-          <div class="section-label">⚡ 快速開局</div>
-          <div class="preset-grid">
-            <button class="preset-btn" data-preset="solo-4p">🤖 單人挑戰 3 AI<small>20×20 標準局</small></button>
-            <button class="preset-btn" data-preset="duo-ai">⚡ 2人快速 1v1 AI<small>14×14 輕快局</small></button>
-            <button class="preset-btn" data-preset="local-4p">👨‍👩‍👧‍👦 4人同機對戰<small>20×20 每人1色</small></button>
-            <button class="preset-btn" data-preset="local-2p-duo">👥 2人快速同機<small>14×14 每人1色</small></button>
-          </div>
+        <!-- Main Mode Tabs -->
+        <div class="setup-main-tabs" id="setupMainTabs">
+          <button type="button" class="setup-main-tab active" data-tab="online">🌐 2～4 人連線對戰</button>
+          <button type="button" class="setup-main-tab" data-tab="solo">🤖 單人練習（vs AI）</button>
         </div>
 
-        <!-- Mode Tabs -->
-        <div class="setup-section">
-          <div class="section-label">棋盤與人數模式</div>
-          <div class="mode-selector" id="modeSelector">
-            <button class="mode-opt active" data-mode="4p">4 人標準<small>20×20</small></button>
-            <button class="mode-opt" data-mode="3p">3 人標準<small>20×20+中立色</small></button>
-            <button class="mode-opt" data-mode="2p-classic">2 人雙色<small>20×20 各2色</small></button>
-            <button class="mode-opt" data-mode="2p-duo">2 人快速<small>14×14 ★開局</small></button>
+        <!-- Tab 1: Online 2~4P -->
+        <div id="setupTabOnline" class="setup-tab-pane">
+          <div class="setup-section">
+            <div class="section-label">我的暱稱</div>
+            <input type="text" id="inputOnlineNickname" class="cfg-name-input" maxlength="10" placeholder="例如：小華（留空自動編號）" />
           </div>
-          <p class="mode-desc" id="setupModeDesc"></p>
+
+          <div class="online-split-box">
+            <!-- Create Room -->
+            <div class="online-card">
+              <div class="section-label">✨ 建立新房間（房主）</div>
+              <div class="online-count-row" id="onlineCountSelector">
+                <button type="button" class="mode-opt" data-count="2">2 人局</button>
+                <button type="button" class="mode-opt" data-count="3">3 人局</button>
+                <button type="button" class="mode-opt active" data-count="4">4 人局</button>
+              </div>
+              <div class="online-2p-sub hidden" id="online2pModeRow">
+                <button type="button" class="sub-mode-opt active" data-2pmode="2p-duo">⚡ 14×14 快速局<small>每人 1 色</small></button>
+                <button type="button" class="sub-mode-opt" data-2pmode="2p-classic">🧩 20×20 雙色局<small>每人 2 色</small></button>
+              </div>
+              <p class="mode-desc" id="onlineModeDesc">4 人標準 20×20 棋盤，每人控制 1 色。</p>
+              <button type="button" class="btn-primary btn-full" id="btnCreateRoom">✨ 建立房間（產生房號與 QR Code）</button>
+            </div>
+
+            <!-- Join Room -->
+            <div class="online-card">
+              <div class="section-label">🚪 加入同學的房間</div>
+              <div class="join-room-row">
+                <input type="text" id="inputRoomCode" class="cfg-name-input room-code-input" inputmode="numeric" maxlength="4" placeholder="輸入 4 碼房號" autocomplete="off" />
+                <button type="button" class="btn-primary" id="btnJoinRoom">加入 →</button>
+              </div>
+              <p class="online-note">掃描房主的 QR Code 也可免登入直接入座！若對局中有人斷線或休眠，將自動由 AI 代打並標註提醒。</p>
+            </div>
+          </div>
+          <p class="pin-error hidden" id="onlineEntryError"></p>
         </div>
 
-        <!-- Player Config Rows -->
-        <div class="setup-section">
-          <div class="section-label">玩家與 AI 設定</div>
-          <div class="player-config-list" id="playerConfigList"></div>
+        <!-- Tab 2: Solo vs AI -->
+        <div id="setupTabSolo" class="setup-tab-pane hidden">
+          <div class="setup-section">
+            <div class="section-label">選擇單人練習模式</div>
+            <div class="solo-mode-grid" id="soloModeSelector">
+              <button type="button" class="preset-btn active" data-solomode="4p">
+                🤖 單人挑戰 3 AI
+                <small>20×20 標準棋盤・4 色混戰</small>
+              </button>
+              <button type="button" class="preset-btn" data-solomode="2p-duo">
+                ⚡ 單人 1v1 AI 快速局
+                <small>14×14 小棋盤・★ 起點開戰</small>
+              </button>
+            </div>
+          </div>
+
+          <div class="setup-section">
+            <div class="section-label">電腦 AI 難度</div>
+            <div class="online-count-row" id="soloAiDiffSelector">
+              <button type="button" class="mode-opt" data-diff="ai-easy">🌱 AI 簡單<small>適合新手</small></button>
+              <button type="button" class="mode-opt active" data-diff="ai-normal">🧠 AI 標準<small>策略挑戰</small></button>
+            </div>
+          </div>
+
+          <div class="setup-section">
+            <div class="section-label">玩家名稱</div>
+            <input type="text" id="inputSoloName" class="cfg-name-input" maxlength="10" value="玩家 1" />
+          </div>
+
+          <button type="button" class="btn-primary btn-lg btn-full" id="btnStartSolo">開始單人練習 →</button>
         </div>
 
         <!-- Teacher Hint Rules Summary (Read-only for students) -->
@@ -168,9 +215,52 @@
           </div>
         </div>
       </div>
-      <div class="modal-footer">
-        <button class="btn-secondary" id="btnCancelSetup">取消</button>
-        <button class="btn-primary btn-lg" id="btnStartGame">開始遊戲 →</button>
+    </div>
+  </div>
+
+  <!-- Online Waiting Room (Lobby) Modal -->
+  <div class="modal-backdrop hidden" id="lobbyModal" role="dialog" aria-modal="true" aria-labelledby="lobbyTitle">
+    <div class="modal-card modal-lobby">
+      <div class="modal-header">
+        <div class="lobby-header-title">
+          <h2 id="lobbyTitle">🌐 連線等候室</h2>
+          <span class="conn-badge" id="lobbyConnBadge">🟢 已連線</span>
+        </div>
+        <button class="btn-secondary btn-sm" id="btnLobbyLeave">離開房間</button>
+      </div>
+      <div class="modal-body">
+        <div class="lobby-invite-box">
+          <div class="lobby-qr-wrap" id="lobbyQrWrap" aria-label="房間加入 QR Code"></div>
+          <div class="lobby-code-info">
+            <div class="lobby-code-label">4 碼房間號碼</div>
+            <div class="lobby-code-big" id="lobbyRoomCode">----</div>
+            <div class="lobby-mode-summary" id="lobbyModeSummary">4 人標準局 · 20×20</div>
+            <button type="button" class="btn-secondary btn-sm" id="btnCopyRoomLink">🔗 複製邀請連結</button>
+          </div>
+        </div>
+
+        <!-- Host-only quick config in lobby -->
+        <div class="lobby-host-controls hidden" id="lobbyHostControls">
+          <div class="section-label">房主設定（開戰前可調整）</div>
+          <div class="online-count-row" id="lobbyCountSelector">
+            <button type="button" class="mode-opt" data-count="2">2 人局</button>
+            <button type="button" class="mode-opt" data-count="3">3 人局</button>
+            <button type="button" class="mode-opt" data-count="4">4 人局</button>
+          </div>
+          <div class="online-2p-sub hidden" id="lobby2pModeRow">
+            <button type="button" class="sub-mode-opt" data-2pmode="2p-duo">⚡ 14×14 快速局</button>
+            <button type="button" class="sub-mode-opt" data-2pmode="2p-classic">🧩 20×20 雙色局</button>
+          </div>
+        </div>
+
+        <div class="setup-section">
+          <div class="section-label" id="lobbySeatHeader">入座名單（1 / 4 人）</div>
+          <div class="lobby-seat-list" id="lobbySeatList"></div>
+        </div>
+      </div>
+      <div class="modal-footer lobby-footer">
+        <span class="lobby-wait-tip" id="lobbyWaitTip">等待同學入座…</span>
+        <button type="button" class="btn-primary btn-lg hidden" id="btnLobbyStart" disabled>🚀 開始對戰</button>
       </div>
     </div>
   </div>
@@ -196,12 +286,11 @@
           </ul>
         </div>
         <div class="rule-block">
-          <h3>👥 四種對戰模式</h3>
+          <h3>🌐 單人練習與 2～4 人連線對戰</h3>
           <ul>
-            <li><strong>4 人標準（20×20）</strong>：每人各控制 1 種顏色。</li>
-            <li><strong>3 人標準（20×20）</strong>：每人各控制 1 種顏色，剩下的<strong>黃色</strong>由 3 位玩家輪流擺放（黃色不計入個人分數）。</li>
-            <li><strong>2 人雙色（20×20）</strong>：每人控制 2 種顏色（藍+紅 vs 黃+綠）輪流擺放，最後合計兩色剩餘格數。</li>
-            <li><strong>2 人快速（14×14）</strong>：縮小版棋盤，每人 1 色，從兩個 ★ 起點開戰，節奏更快！</li>
+            <li><strong>單人練習（vs AI）</strong>：可離線挑戰 3 AI（20×20）或 1v1 AI 快速局（14×14），支援復原練習。</li>
+            <li><strong>多人連線（2～4 人）</strong>：房主設定 2、3 或 4 人開房，同學輸入 4 碼房號或掃描 QR Code 即可入座對戰。</li>
+            <li><strong>離線 AI 代打機制</strong>：若連線對局中有同學中途斷線或平板休眠，系統會自動標註「<strong>🤖 離線AI代打</strong>」並由 AI 接手出牌不卡局；該同學重連後可無縫恢復手動操作！</li>
           </ul>
         </div>
         <div class="rule-block">
@@ -298,9 +387,11 @@
     </div>
   </div>
 
+  <script src="../qr.js"></script>
   <script src="./pieces.js"></script>
   <script src="./engine.js"></script>
   <script src="./ai.js"></script>
+  <script src="./online.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

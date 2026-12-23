@@ -1,4 +1,4 @@
-const CACHE_NAME = 'blokus-math-game-v8';
+const CACHE_NAME = 'blokus-math-game-v9';
 const ASSETS = [
   './',
   './index.html',
@@ -6,9 +6,11 @@ const ASSETS = [
   './pieces.js',
   './engine.js',
   './ai.js',
+  './online.js',
   './app.js',
   './manifest.json',
-  './icon.svg'
+  './icon.svg',
+  '../qr.js'
 ];
 
 self.addEventListener('install', event => {

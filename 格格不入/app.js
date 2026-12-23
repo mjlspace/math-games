@@ -83,9 +83,21 @@ const App = {
   aiTimer: null,
   aiToken: 0,
 
-  // 新局設定暫存
-  setupMode: '4p',
-  setupPlayers: [],
+  // 單人設定暫存
+  soloMode: '4p',
+  soloAiDiff: 'ai-normal',
+
+  // 連線模式狀態
+  isOnlineMode: false,
+  onlineCreateCount: 4,
+  onlineCreate2pMode: '2p-duo',
+  onlineState: null,
+  onlineMySeatIndex: -1,
+  onlineLastMoveSeq: -1,
+  onlineOfflineMap: {},
+  onlineOfflineCheckTimer: null,
+  onlineAiTakeoverTimer: null,
+  onlineSubmitting: false,
 
   toastTimer: null,
 
@@ -95,7 +107,16 @@ const App = {
     this._bindEvents();
     this._registerServiceWorker();
 
-    // 嘗試載入存檔；若無則建立預設對局並顯示快速開局視窗
+    // 檢查網址是否帶有 ?room=XXXX（掃 QR Code 自動加入房間）
+    const urlRoom = new URLSearchParams(location.search).get('room');
+    if (urlRoom && /^\d{4}$/.test(urlRoom.trim())) {
+      this._startSoloGame('4p', 'ai-normal', '玩家 1', false);
+      this._setupResizeObserver();
+      this._joinOnlineRoom(urlRoom.trim());
+      return;
+    }
+
+    // 嘗試載入單人存檔；若無則建立預設單人局並顯示模式選擇視窗
     const saved = localStorage.getItem(SAVE_KEY);
     let restored = false;
     if (saved) {
@@ -104,10 +125,10 @@ const App = {
 
     if (restored && !this.engine.gameOver) {
       this._onGameStateChanged({ autoSelect: true });
-      this.showToast('已還原上次未完成的對局', 'success');
+      this.showToast('已還原上次未完成的單人對局', 'success');
     } else {
-      this._applyPreset('solo-4p', false);
-      this.openSetupModal();
+      this._startSoloGame('4p', 'ai-normal', '玩家 1', false);
+      this.openSetupModal('online');
     }
 
     this._setupResizeObserver();
@@ -144,6 +165,7 @@ const App = {
       turnDot: document.getElementById('turnDot'),
       statusText: document.getElementById('statusText'),
       btnUndo: document.getElementById('btnUndo'),
+      btnLeaveOnline: document.getElementById('btnLeaveOnline'),
       btnPass: document.getElementById('btnPass'),
 
       trayColorTabs: document.getElementById('trayColorTabs'),
@@ -159,13 +181,38 @@ const App = {
       // Modals
       setupModal: document.getElementById('setupModal'),
       btnCloseSetup: document.getElementById('btnCloseSetup'),
-      btnCancelSetup: document.getElementById('btnCancelSetup'),
-      btnStartGame: document.getElementById('btnStartGame'),
-      modeSelector: document.getElementById('modeSelector'),
-      setupModeDesc: document.getElementById('setupModeDesc'),
-      playerConfigList: document.getElementById('playerConfigList'),
+      setupMainTabs: document.getElementById('setupMainTabs'),
+      setupTabOnline: document.getElementById('setupTabOnline'),
+      setupTabSolo: document.getElementById('setupTabSolo'),
+      inputOnlineNickname: document.getElementById('inputOnlineNickname'),
+      onlineCountSelector: document.getElementById('onlineCountSelector'),
+      online2pModeRow: document.getElementById('online2pModeRow'),
+      onlineModeDesc: document.getElementById('onlineModeDesc'),
+      btnCreateRoom: document.getElementById('btnCreateRoom'),
+      inputRoomCode: document.getElementById('inputRoomCode'),
+      btnJoinRoom: document.getElementById('btnJoinRoom'),
+      onlineEntryError: document.getElementById('onlineEntryError'),
+      soloModeSelector: document.getElementById('soloModeSelector'),
+      soloAiDiffSelector: document.getElementById('soloAiDiffSelector'),
+      inputSoloName: document.getElementById('inputSoloName'),
+      btnStartSolo: document.getElementById('btnStartSolo'),
       setupHintSummaryText: document.getElementById('setupHintSummaryText'),
       btnOpenTeacherFromSetup: document.getElementById('btnOpenTeacherFromSetup'),
+
+      lobbyModal: document.getElementById('lobbyModal'),
+      lobbyConnBadge: document.getElementById('lobbyConnBadge'),
+      btnLobbyLeave: document.getElementById('btnLobbyLeave'),
+      lobbyQrWrap: document.getElementById('lobbyQrWrap'),
+      lobbyRoomCode: document.getElementById('lobbyRoomCode'),
+      lobbyModeSummary: document.getElementById('lobbyModeSummary'),
+      btnCopyRoomLink: document.getElementById('btnCopyRoomLink'),
+      lobbyHostControls: document.getElementById('lobbyHostControls'),
+      lobbyCountSelector: document.getElementById('lobbyCountSelector'),
+      lobby2pModeRow: document.getElementById('lobby2pModeRow'),
+      lobbySeatHeader: document.getElementById('lobbySeatHeader'),
+      lobbySeatList: document.getElementById('lobbySeatList'),
+      lobbyWaitTip: document.getElementById('lobbyWaitTip'),
+      btnLobbyStart: document.getElementById('btnLobbyStart'),
 
       teacherModal: document.getElementById('teacherModal'),
       btnCloseTeacher: document.getElementById('btnCloseTeacher'),
@@ -253,6 +300,7 @@ const App = {
 
     // Footer buttons
     this.dom.btnUndo.addEventListener('click', () => this.handleUndo());
+    this.dom.btnLeaveOnline.addEventListener('click', () => this.handleLeaveOnlineRoom());
     this.dom.btnPass.addEventListener('click', () => this.handleManualPass());
 
     // Board pointer events (desktop mouse + iPad touch)
@@ -309,24 +357,83 @@ const App = {
       }
     });
 
-    // Setup Modal events
+    // Setup Modal events (Online 2~4P + Solo vs AI)
     this.dom.btnCloseSetup.addEventListener('click', () => this.dom.setupModal.classList.add('hidden'));
-    this.dom.btnCancelSetup.addEventListener('click', () => this.dom.setupModal.classList.add('hidden'));
-    this.dom.btnStartGame.addEventListener('click', () => this._startFromSetup());
 
-    this.dom.modeSelector.addEventListener('click', e => {
+    this.dom.setupMainTabs.addEventListener('click', e => {
+      const btn = e.target.closest('.setup-main-tab');
+      if (!btn) return;
+      SoundFX.click();
+      this._switchSetupTab(btn.dataset.tab);
+    });
+
+    this.dom.onlineCountSelector.addEventListener('click', e => {
       const btn = e.target.closest('.mode-opt');
       if (!btn) return;
       SoundFX.click();
-      this._setSetupMode(btn.dataset.mode);
+      this.onlineCreateCount = parseInt(btn.dataset.count, 10);
+      this._renderOnlineSetupOptions();
     });
 
-    document.querySelectorAll('.preset-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        SoundFX.click();
-        this._applyPreset(btn.dataset.preset, true);
-        this.dom.setupModal.classList.add('hidden');
+    this.dom.online2pModeRow.addEventListener('click', e => {
+      const btn = e.target.closest('.sub-mode-opt');
+      if (!btn) return;
+      SoundFX.click();
+      this.onlineCreate2pMode = btn.dataset['2pmode'];
+      this._renderOnlineSetupOptions();
+    });
+
+    this.dom.btnCreateRoom.addEventListener('click', () => this._createOnlineRoom());
+    this.dom.btnJoinRoom.addEventListener('click', () => this._joinOnlineRoom(this.dom.inputRoomCode.value));
+    this.dom.inputRoomCode.addEventListener('keydown', e => {
+      if (e.key === 'Enter') this._joinOnlineRoom(this.dom.inputRoomCode.value);
+    });
+
+    this.dom.soloModeSelector.addEventListener('click', e => {
+      const btn = e.target.closest('.preset-btn');
+      if (!btn) return;
+      SoundFX.click();
+      this.soloMode = btn.dataset.solomode;
+      this.dom.soloModeSelector.querySelectorAll('.preset-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.solomode === this.soloMode);
       });
+    });
+
+    this.dom.soloAiDiffSelector.addEventListener('click', e => {
+      const btn = e.target.closest('.mode-opt');
+      if (!btn) return;
+      SoundFX.click();
+      this.soloAiDiff = btn.dataset.diff;
+      this.dom.soloAiDiffSelector.querySelectorAll('.mode-opt').forEach(b => {
+        b.classList.toggle('active', b.dataset.diff === this.soloAiDiff);
+      });
+    });
+
+    this.dom.btnStartSolo.addEventListener('click', () => {
+      if (this.isOnlineMode) this._exitOnlineCleanly();
+      const name = (this.dom.inputSoloName.value || '').trim() || '玩家 1';
+      this.dom.setupModal.classList.add('hidden');
+      SoundFX.click();
+      this._startSoloGame(this.soloMode, this.soloAiDiff, name, true);
+    });
+
+    // Online Lobby Modal events
+    this.dom.btnLobbyLeave.addEventListener('click', () => this.handleLeaveOnlineRoom());
+    this.dom.btnCopyRoomLink.addEventListener('click', () => this._copyRoomInviteLink());
+    this.dom.btnLobbyStart.addEventListener('click', () => this._hostStartOnlineGame());
+
+    this.dom.lobbyCountSelector.addEventListener('click', e => {
+      const btn = e.target.closest('.mode-opt');
+      if (!btn) return;
+      SoundFX.click();
+      this._hostChangeLobbyConfig(parseInt(btn.dataset.count, 10), null);
+    });
+
+    this.dom.lobby2pModeRow.addEventListener('click', e => {
+      const btn = e.target.closest('.sub-mode-opt');
+      if (!btn) return;
+      SoundFX.click();
+      this._hostChangeLobbyConfig(null, btn.dataset['2pmode']);
     });
 
     // Result Modal events
@@ -334,7 +441,15 @@ const App = {
     this.dom.btnInspectBoard.addEventListener('click', () => this.dom.resultModal.classList.add('hidden'));
     this.dom.btnPlayAgain.addEventListener('click', () => {
       this.dom.resultModal.classList.add('hidden');
-      this.openSetupModal();
+      if (this.isOnlineMode && this.onlineState && this.onlineState.meta) {
+        if (this.onlineState.meta.hostId === BlokusOnline.getMyPlayerId()) {
+          BlokusOnline.returnToLobby();
+        } else {
+          this.handleLeaveOnlineRoom();
+        }
+      } else {
+        this.openSetupModal('solo');
+      }
     });
   },
 
@@ -468,121 +583,487 @@ const App = {
     SoundFX.click();
   },
 
-  openSetupModal() {
-    this.setupMode = this.engine.modeId;
-    this.setupPlayers = this.engine.players.map(p => ({ name: p.name, type: p.type }));
+  openSetupModal(defaultTab = null) {
     this.dom.setupHintSummaryText.textContent = this._formatHintSummary();
-    this._renderSetupModal();
+    this.dom.onlineEntryError.classList.add('hidden');
+    this._renderOnlineSetupOptions();
+    const tab = defaultTab || (this.isOnlineMode ? 'online' : 'online');
+    this._switchSetupTab(tab);
     this.dom.setupModal.classList.remove('hidden');
   },
 
-  _setSetupMode(modeId) {
-    this.setupMode = modeId;
-    const cfg = MODE_CONFIGS[modeId];
-    const defaults = [
-      { name: '玩家 1', type: 'human' },
-      { name: '電腦小黃', type: 'ai-normal' },
-      { name: '電腦小紅', type: 'ai-normal' },
-      { name: '電腦小綠', type: 'ai-normal' }
-    ];
-    if (modeId === '2p-duo') {
-      defaults[1] = { name: '電腦小紅', type: 'ai-normal' };
-    }
-    const nextPlayers = [];
-    for (let i = 0; i < cfg.playerCount; i++) {
-      nextPlayers.push(this.setupPlayers[i] ? { ...this.setupPlayers[i] } : { ...defaults[i] });
-    }
-    this.setupPlayers = nextPlayers;
-    this._renderSetupModal();
+  _switchSetupTab(tab) {
+    this.dom.setupMainTabs.querySelectorAll('.setup-main-tab').forEach(b => {
+      b.classList.toggle('active', b.dataset.tab === tab);
+    });
+    this.dom.setupTabOnline.classList.toggle('hidden', tab !== 'online');
+    this.dom.setupTabSolo.classList.toggle('hidden', tab !== 'solo');
   },
 
-  _renderSetupModal() {
-    const cfg = MODE_CONFIGS[this.setupMode];
-    this.dom.modeSelector.querySelectorAll('.mode-opt').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.mode === this.setupMode);
-    });
-    this.dom.setupModeDesc.textContent = cfg.description;
+  _getOnlineModeId(count, twoPMode) {
+    if (count === 2) return twoPMode === '2p-classic' ? '2p-classic' : '2p-duo';
+    if (count === 3) return '3p';
+    return '4p';
+  },
 
-    // 決定每位玩家對應的顏色標籤
+  _renderOnlineSetupOptions() {
+    this.dom.onlineCountSelector.querySelectorAll('.mode-opt').forEach(b => {
+      b.classList.toggle('active', parseInt(b.dataset.count, 10) === this.onlineCreateCount);
+    });
+    this.dom.online2pModeRow.classList.toggle('hidden', this.onlineCreateCount !== 2);
+    this.dom.online2pModeRow.querySelectorAll('.sub-mode-opt').forEach(b => {
+      b.classList.toggle('active', b.dataset['2pmode'] === this.onlineCreate2pMode);
+    });
+    const modeId = this._getOnlineModeId(this.onlineCreateCount, this.onlineCreate2pMode);
+    this.dom.onlineModeDesc.textContent = MODE_CONFIGS[modeId].description;
+  },
+
+  _startSoloGame(modeId, aiDiff, playerName, notify = true) {
+    this._cancelAI();
+    this.isOnlineMode = false;
+    const hintOpts = this._getHintOptions();
+    const name = (playerName || '').trim() || '玩家 1';
+
+    if (modeId === '2p-duo') {
+      this.engine.reset('2p-duo', [
+        { name, type: 'human' },
+        { name: '電腦小紅', type: aiDiff }
+      ], hintOpts);
+    } else {
+      this.engine.reset('4p', [
+        { name, type: 'human' },
+        { name: '電腦小黃', type: aiDiff },
+        { name: '電腦小紅', type: aiDiff },
+        { name: '電腦小綠', type: aiDiff }
+      ], hintOpts);
+    }
+    this._saveState();
+    this._onGameStateChanged({ autoSelect: true });
+    if (notify) this.showToast(`開始單人練習（${MODE_CONFIGS[this.engine.modeId].label}）！`, 'success');
+  },
+
+  /* ===================== 2～4 人連線對戰與離線 AI 代打 ===================== */
+  _showOnlineError(msg) {
+    this.dom.onlineEntryError.textContent = msg;
+    this.dom.onlineEntryError.classList.remove('hidden');
+  },
+
+  async _createOnlineRoom() {
+    this.dom.onlineEntryError.classList.add('hidden');
+    this.dom.btnCreateRoom.disabled = true;
+    const oldText = this.dom.btnCreateRoom.textContent;
+    this.dom.btnCreateRoom.textContent = '建立中…';
+
+    try {
+      if (this.isOnlineMode) await this._exitOnlineCleanly();
+      const targetPlayers = this.onlineCreateCount;
+      const modeId = this._getOnlineModeId(targetPlayers, this.onlineCreate2pMode);
+      const nick = (this.dom.inputOnlineNickname.value || '').trim() || '玩家 1';
+
+      const { code, publicState } = await BlokusOnline.createRoom({
+        targetPlayers,
+        modeId,
+        playerName: nick,
+        hintLimit: this.teacherHintLimit,
+        hintDelaySec: this.teacherHintDelaySec
+      });
+
+      this.dom.setupModal.classList.add('hidden');
+      this._enterOnlineSession(code, publicState);
+      SoundFX.click();
+    } catch (err) {
+      this._showOnlineError(err.message || '建立房間失敗，請檢查網路連線。');
+    } finally {
+      this.dom.btnCreateRoom.disabled = false;
+      this.dom.btnCreateRoom.textContent = oldText;
+    }
+  },
+
+  async _joinOnlineRoom(rawCode) {
+    this.dom.onlineEntryError.classList.add('hidden');
+    this.dom.btnJoinRoom.disabled = true;
+    try {
+      if (this.isOnlineMode) await this._exitOnlineCleanly();
+      const nick = (this.dom.inputOnlineNickname.value || '').trim();
+      const { code, publicState } = await BlokusOnline.joinRoom(rawCode, nick);
+      this.dom.setupModal.classList.add('hidden');
+      this._enterOnlineSession(code, publicState);
+      SoundFX.click();
+    } catch (err) {
+      this.openSetupModal('online');
+      this._showOnlineError(err.message || '加入房間失敗，請確認房號。');
+    } finally {
+      this.dom.btnJoinRoom.disabled = false;
+    }
+  },
+
+  _enterOnlineSession(code, initialState) {
+    this._cancelAI();
+    this.isOnlineMode = true;
+    this.onlineState = initialState;
+    this.onlineLastMoveSeq = -1;
+    this.onlineOfflineMap = {};
+    this.onlineSubmitting = false;
+
+    // 清除網址列 ?room= 參數避免重整重複觸發
+    try {
+      const cleanUrl = location.origin + location.pathname;
+      history.replaceState(null, '', cleanUrl);
+    } catch {}
+
+    BlokusOnline.startSync(
+      code,
+      state => this._onOnlineStateUpdate(state),
+      conn => {
+        if (!this.dom.lobbyConnBadge) return;
+        if (conn === 'connected') {
+          this.dom.lobbyConnBadge.textContent = '🟢 已連線';
+          this.dom.lobbyConnBadge.classList.remove('reconnecting');
+        } else {
+          this.dom.lobbyConnBadge.textContent = '🟡 重新連線中…';
+          this.dom.lobbyConnBadge.classList.add('reconnecting');
+        }
+      }
+    );
+
+    if (this.onlineOfflineCheckTimer) clearInterval(this.onlineOfflineCheckTimer);
+    this.onlineOfflineCheckTimer = setInterval(() => {
+      if (this.isOnlineMode && this.onlineState) {
+        this._checkOnlineOfflineAndFailover();
+      }
+    }, 2000);
+
+    this._onOnlineStateUpdate(initialState);
+  },
+
+  async _exitOnlineCleanly() {
+    this._cancelAI();
+    if (this.onlineOfflineCheckTimer) {
+      clearInterval(this.onlineOfflineCheckTimer);
+      this.onlineOfflineCheckTimer = null;
+    }
+    if (this.onlineAiTakeoverTimer) {
+      clearTimeout(this.onlineAiTakeoverTimer);
+      this.onlineAiTakeoverTimer = null;
+    }
+    this.isOnlineMode = false;
+    this.onlineState = null;
+    this.onlineMySeatIndex = -1;
+    this.onlineLastMoveSeq = -1;
+    this.onlineOfflineMap = {};
+    this.onlineSubmitting = false;
+    this.dom.lobbyModal.classList.add('hidden');
+    await BlokusOnline.leaveRoom();
+  },
+
+  async handleLeaveOnlineRoom() {
+    if (!this.isOnlineMode) return;
+    const inGame = this.onlineState && this.onlineState.meta && this.onlineState.meta.status === 'playing';
+    if (inGame) {
+      const ok = confirm('確定要離開這場連線對戰嗎？（離開後將自動改由 AI 替你代打）');
+      if (!ok) return;
+    }
+    await this._exitOnlineCleanly();
+    this._startSoloGame('4p', 'ai-normal', '玩家 1', false);
+    this.openSetupModal('online');
+    this.showToast('已離開連線房間');
+  },
+
+  _copyRoomInviteLink() {
+    const code = BlokusOnline.getActiveRoomCode();
+    if (!code) return;
+    const url = `${location.origin}${location.pathname}?room=${code}`;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(() => {
+        SoundFX.click();
+        this.showToast('已複製房間邀請連結！', 'success');
+      }).catch(() => this.showToast(`房號：${code}`));
+    } else {
+      this.showToast(`房號：${code}`);
+    }
+  },
+
+  async _hostChangeLobbyConfig(newCount, new2pMode) {
+    if (!this.onlineState || !this.onlineState.meta) return;
+    const meta = this.onlineState.meta;
+    if (meta.hostId !== BlokusOnline.getMyPlayerId()) return;
+
+    const seats = BlokusOnline.getSortedSeats(this.onlineState);
+    const targetPlayers = newCount || meta.targetPlayers || 4;
+    if (targetPlayers < seats.length) {
+      this.showToast(`目前已有 ${seats.length} 人入座，人數不可小於已入座人數`, 'error');
+      return;
+    }
+    const twoPMode = new2pMode || (meta.modeId === '2p-classic' ? '2p-classic' : '2p-duo');
+    const modeId = this._getOnlineModeId(targetPlayers, twoPMode);
+
+    await BlokusOnline.updateLobbyConfig({
+      targetPlayers,
+      modeId,
+      hintLimit: this.teacherHintLimit,
+      hintDelaySec: this.teacherHintDelaySec
+    });
+  },
+
+  async _hostStartOnlineGame() {
+    if (!this.onlineState || !this.onlineState.meta) return;
+    const meta = this.onlineState.meta;
+    if (meta.hostId !== BlokusOnline.getMyPlayerId()) return;
+
+    const seats = BlokusOnline.getSortedSeats(this.onlineState);
+    if (seats.length !== meta.targetPlayers) {
+      this.showToast(`需要 ${meta.targetPlayers} 位真人入座才可開始（目前 ${seats.length} 人）`, 'error');
+      return;
+    }
+
+    this.dom.btnLobbyStart.disabled = true;
+    try {
+      const tempEngine = new BlokusEngine();
+      const playerConfigs = seats.map((s, idx) => ({
+        name: s.name || `玩家 ${idx + 1}`,
+        type: 'human'
+      }));
+      tempEngine.reset(meta.modeId, playerConfigs, {
+        hintLimit: typeof meta.hintLimit === 'number' ? meta.hintLimit : this.teacherHintLimit,
+        hintDelaySec: typeof meta.hintDelaySec === 'number' ? meta.hintDelaySec : this.teacherHintDelaySec
+      });
+      await BlokusOnline.startGame(tempEngine.serialize());
+      SoundFX.click();
+    } catch (err) {
+      this.showToast(err.message || '無法開始對戰', 'error');
+      this.dom.btnLobbyStart.disabled = false;
+    }
+  },
+
+  _onOnlineStateUpdate(state) {
+    if (!this.isOnlineMode) return;
+    if (!state || !state.meta) {
+      // 房主已關閉房間
+      this._exitOnlineCleanly();
+      this._startSoloGame('4p', 'ai-normal', '玩家 1', false);
+      this.openSetupModal('online');
+      this.showToast('房主已關閉房間', 'error');
+      return;
+    }
+
+    this.onlineState = state;
+    const myId = BlokusOnline.getMyPlayerId();
+    const mySeat = state.seats && state.seats[myId];
+    this.onlineMySeatIndex = mySeat ? mySeat.seatIndex : -1;
+
+    if (state.meta.status === 'lobby') {
+      this.onlineLastMoveSeq = -1;
+      this.onlineOfflineMap = {};
+      if (this.onlineAiTakeoverTimer) {
+        clearTimeout(this.onlineAiTakeoverTimer);
+        this.onlineAiTakeoverTimer = null;
+      }
+      this.dom.resultModal.classList.add('hidden');
+      this._renderLobbyModal(state);
+      this.dom.lobbyModal.classList.remove('hidden');
+      return;
+    }
+
+    // 對局進行中或已結束
+    this.dom.lobbyModal.classList.add('hidden');
+    if (state.game && state.game.engineJson) {
+      const seq = state.game.moveSeq || 0;
+      if (seq !== this.onlineLastMoveSeq) {
+        const prevSeq = this.onlineLastMoveSeq;
+        this.onlineLastMoveSeq = seq;
+        this.onlineSubmitting = false;
+        if (this.onlineAiTakeoverTimer) {
+          clearTimeout(this.onlineAiTakeoverTimer);
+          this.onlineAiTakeoverTimer = null;
+        }
+        this.engine.deserialize(state.game.engineJson);
+        if (prevSeq >= 0) {
+          SoundFX.place();
+          if (state.game.lastActionByAI && state.meta.lastEvent) {
+            this.showToast(state.meta.lastEvent);
+          }
+        }
+        this._onGameStateChanged({ autoSelect: true });
+      }
+    }
+
+    this._checkOnlineOfflineAndFailover();
+  },
+
+  _renderLobbyModal(state) {
+    const meta = state.meta;
+    const isHost = meta.hostId === BlokusOnline.getMyPlayerId();
+    const seats = BlokusOnline.getSortedSeats(state);
+    const target = meta.targetPlayers || 4;
+    const cfg = MODE_CONFIGS[meta.modeId] || MODE_CONFIGS['4p'];
+
+    this.dom.lobbyRoomCode.textContent = meta.roomCode;
+    this.dom.lobbyModeSummary.textContent = `${cfg.label} · ${cfg.boardSize}×${cfg.boardSize}`;
+
+    // 生成離線 QR Code（僅當房號變動時重繪）
+    if (this.dom.lobbyQrWrap.dataset.code !== meta.roomCode) {
+      this.dom.lobbyQrWrap.dataset.code = meta.roomCode;
+      const inviteUrl = `${location.origin}${location.pathname}?room=${meta.roomCode}`;
+      if (window.SimpleQR && typeof window.SimpleQR.toSVG === 'function') {
+        this.dom.lobbyQrWrap.innerHTML = window.SimpleQR.toSVG(inviteUrl, { pixelSize: 136 });
+      }
+    }
+
+    // 房主設定區
+    this.dom.lobbyHostControls.classList.toggle('hidden', !isHost);
+    if (isHost) {
+      this.dom.lobbyCountSelector.querySelectorAll('.mode-opt').forEach(b => {
+        b.classList.toggle('active', parseInt(b.dataset.count, 10) === target);
+      });
+      this.dom.lobby2pModeRow.classList.toggle('hidden', target !== 2);
+      this.dom.lobby2pModeRow.querySelectorAll('.sub-mode-opt').forEach(b => {
+        b.classList.toggle('active', b.dataset['2pmode'] === meta.modeId);
+      });
+    }
+
+    // 座位列表
+    this.dom.lobbySeatHeader.textContent = `入座名單（${seats.length} / ${target} 人）`;
     const colorSets = {
       '4p': [['blue'], ['yellow'], ['red'], ['green']],
       '3p': [['blue'], ['red'], ['green']],
       '2p-classic': [['blue', 'red'], ['yellow', 'green']],
       '2p-duo': [['blue'], ['red']]
-    }[this.setupMode];
+    }[meta.modeId] || [['blue'], ['yellow'], ['red'], ['green']];
 
-    this.dom.playerConfigList.innerHTML = '';
-    this.setupPlayers.forEach((p, idx) => {
+    this.dom.lobbySeatList.innerHTML = '';
+    for (let i = 0; i < target; i++) {
+      const seat = seats.find(s => s.seatIndex === i);
+      const dots = (colorSets[i] || ['blue']).map(c => `<span class="color-dot ${c}"></span>`).join('');
       const row = document.createElement('div');
-      row.className = 'player-config-row';
+      row.className = `lobby-seat-row ${seat ? '' : 'empty'}`;
 
-      const dotsHtml = colorSets[idx].map(c => `<span class="color-dot ${c}" title="${COLOR_DEFS[c].name}"></span>`).join('');
-      row.innerHTML = `
-        <div class="cfg-colors">${dotsHtml}</div>
-        <input class="cfg-name-input" type="text" maxlength="10" value="${this._escapeHtml(p.name)}" data-idx="${idx}" />
-        <select class="cfg-type-select" data-idx="${idx}">
-          <option value="human" ${p.type === 'human' ? 'selected' : ''}>👤 人類玩家</option>
-          <option value="ai-easy" ${p.type === 'ai-easy' ? 'selected' : ''}>🤖 AI 簡單</option>
-          <option value="ai-normal" ${p.type === 'ai-normal' ? 'selected' : ''}>🧠 AI 標準</option>
-        </select>
-      `;
-
-      row.querySelector('.cfg-name-input').addEventListener('input', e => {
-        this.setupPlayers[idx].name = e.target.value;
-      });
-      row.querySelector('.cfg-type-select').addEventListener('change', e => {
-        this.setupPlayers[idx].type = e.target.value;
-      });
-
-      this.dom.playerConfigList.appendChild(row);
-    });
-  },
-
-  _applyPreset(presetId, notify = true) {
-    this._cancelAI();
-    const hintOpts = this._getHintOptions();
-    if (presetId === 'solo-4p') {
-      this.engine.reset('4p', [
-        { name: '玩家 1', type: 'human' },
-        { name: '電腦小黃', type: 'ai-normal' },
-        { name: '電腦小紅', type: 'ai-normal' },
-        { name: '電腦小綠', type: 'ai-normal' }
-      ], hintOpts);
-    } else if (presetId === 'duo-ai') {
-      this.engine.reset('2p-duo', [
-        { name: '玩家 1', type: 'human' },
-        { name: '電腦小紅', type: 'ai-normal' }
-      ], hintOpts);
-    } else if (presetId === 'local-4p') {
-      this.engine.reset('4p', [
-        { name: '藍隊', type: 'human' },
-        { name: '黃隊', type: 'human' },
-        { name: '紅隊', type: 'human' },
-        { name: '綠隊', type: 'human' }
-      ], hintOpts);
-    } else if (presetId === 'local-2p-duo') {
-      this.engine.reset('2p-duo', [
-        { name: '玩家 1', type: 'human' },
-        { name: '玩家 2', type: 'human' }
-      ], hintOpts);
+      if (seat) {
+        const isMe = seat.id === BlokusOnline.getMyPlayerId();
+        const isSeatHost = seat.id === meta.hostId;
+        const offline = BlokusOnline.isSeatOffline(seat);
+        const tags = [
+          isSeatHost ? '<span class="pill-ai-tag">房主</span>' : '',
+          isMe ? '<span class="pill-me-tag">你</span>' : ''
+        ].join(' ');
+        row.innerHTML = `
+          <div class="lobby-seat-left">${dots} <span>${this._escapeHtml(seat.name)}</span> ${tags}</div>
+          <span>${offline ? '🟡 離線' : '🟢 已就緒'}</span>
+        `;
+      } else {
+        row.innerHTML = `
+          <div class="lobby-seat-left">${dots} <span>等待同學掃碼入座…</span></div>
+          <span>空位</span>
+        `;
+      }
+      this.dom.lobbySeatList.appendChild(row);
     }
-    this._saveState();
-    this._onGameStateChanged({ autoSelect: true });
-    if (notify) this.showToast('新局開始！', 'success');
+
+    // 底部按鈕
+    const ready = seats.length === target;
+    if (isHost) {
+      this.dom.btnLobbyStart.classList.remove('hidden');
+      this.dom.btnLobbyStart.disabled = !ready;
+      this.dom.btnLobbyStart.textContent = ready
+        ? `🚀 開始對戰（${seats.length}/${target}）`
+        : `等待入座（${seats.length}/${target}）`;
+      this.dom.lobbyWaitTip.textContent = ready
+        ? '全員到齊！房主可按下開始對戰'
+        : `還差 ${target - seats.length} 位同學，請掃 QR Code 或輸入房號 ${meta.roomCode}`;
+    } else {
+      this.dom.btnLobbyStart.classList.add('hidden');
+      this.dom.lobbyWaitTip.textContent = ready
+        ? '全員到齊，等待房主按下開始對戰…'
+        : `等待其他同學入座（${seats.length}/${target}）…`;
+    }
   },
 
-  _startFromSetup() {
-    this._cancelAI();
-    const cleaned = this.setupPlayers.map((p, i) => ({
-      name: (p.name || '').trim() || `玩家 ${i + 1}`,
-      type: p.type
-    }));
-    this.engine.reset(this.setupMode, cleaned, this._getHintOptions());
-    this.dom.setupModal.classList.add('hidden');
-    this._saveState();
-    SoundFX.click();
-    this._onGameStateChanged({ autoSelect: true });
-    this.showToast(`開始 ${MODE_CONFIGS[this.setupMode].label}！`, 'success');
+  _getSeatByIndex(seatIndex) {
+    if (!this.onlineState || !this.onlineState.seats) return null;
+    return Object.values(this.onlineState.seats).find(s => s && s.seatIndex === seatIndex) || null;
+  },
+
+  _isSeatCurrentlyOffline(seatIndex) {
+    if (!this.isOnlineMode) return false;
+    const seat = this._getSeatByIndex(seatIndex);
+    return BlokusOnline.isSeatOffline(seat);
+  },
+
+  _checkOnlineOfflineAndFailover() {
+    if (!this.isOnlineMode || !this.onlineState || !this.onlineState.meta) return;
+    if (this.onlineState.meta.status !== 'playing') return;
+
+    const now = Date.now();
+    const seats = BlokusOnline.getSortedSeats(this.onlineState);
+    let statusChanged = false;
+
+    for (const s of seats) {
+      const offline = BlokusOnline.isSeatOffline(s, now);
+      const prev = !!this.onlineOfflineMap[s.seatIndex];
+      if (offline !== prev) {
+        this.onlineOfflineMap[s.seatIndex] = offline;
+        statusChanged = true;
+        if (offline) {
+          this.showToast(`⚠️ ${s.name} 已離線／休眠，將改由 AI 代打！`, 'error');
+        } else {
+          this.showToast(`✅ ${s.name} 已重新連線，恢復手動操作！`, 'success');
+        }
+      }
+    }
+
+    if (statusChanged) {
+      this._renderScoreboard();
+      this._renderFooterStatus();
+    }
+
+    // 檢查目前輪到的玩家是否離線，若是則由指定在線端觸發 AI 代打
+    if (this.engine.gameOver) return;
+    const curPlayer = this.engine.getCurrentPlayer();
+    const curSeat = this._getSeatByIndex(curPlayer.id);
+    if (!curSeat || !BlokusOnline.isSeatOffline(curSeat, now)) {
+      if (this.onlineAiTakeoverTimer) {
+        clearTimeout(this.onlineAiTakeoverTimer);
+        this.onlineAiTakeoverTimer = null;
+      }
+      return;
+    }
+
+    const designatedId = BlokusOnline.getDesignatedAIFailoverPlayerId(this.onlineState, now);
+    if (designatedId !== BlokusOnline.getMyPlayerId()) return;
+    if (this.onlineSubmitting || this.onlineAiTakeoverTimer) return;
+
+    const expectedSeq = this.onlineLastMoveSeq;
+    const curColor = this.engine.getCurrentColor();
+    this.onlineAiTakeoverTimer = setTimeout(async () => {
+      this.onlineAiTakeoverTimer = null;
+      if (!this.isOnlineMode || this.engine.gameOver || this.onlineSubmitting) return;
+      if (this.onlineLastMoveSeq !== expectedSeq) return;
+
+      // 再次確認仍處於離線狀態
+      const latestSeat = this._getSeatByIndex(curPlayer.id);
+      if (!latestSeat || !BlokusOnline.isSeatOffline(latestSeat)) return;
+
+      this.onlineSubmitting = true;
+      try {
+        const tempEngine = new BlokusEngine();
+        tempEngine.deserialize(this.engine.serialize());
+        const move = BlokusAI.chooseMove(tempEngine, curColor, 'ai-normal');
+        if (!move) {
+          tempEngine.passCurrentColor();
+        } else {
+          tempEngine.placePiece(curColor, move.pieceId, move.cells, move.baseR, move.baseC);
+        }
+        await BlokusOnline.commitGameState({
+          engineJson: tempEngine.serialize(),
+          expectedMoveSeq: expectedSeq,
+          lastEvent: `🤖 ${latestSeat.name} 離線中，已由 AI 代打落子`,
+          isFinished: tempEngine.gameOver,
+          byAI: true,
+          actionSeat: latestSeat.seatIndex
+        });
+      } finally {
+        this.onlineSubmitting = false;
+      }
+    }, 950);
   },
 
   /* ===================== 畫面更新核心 ===================== */
@@ -594,7 +1075,11 @@ const App = {
     this.dom.resultModal.classList.add('hidden');
 
     const cfg = MODE_CONFIGS[this.engine.modeId];
-    this.dom.modeBadge.textContent = cfg.shortLabel;
+    if (this.isOnlineMode && this.onlineState && this.onlineState.meta) {
+      this.dom.modeBadge.textContent = `🌐 房號 ${this.onlineState.meta.roomCode} · ${cfg.shortLabel}`;
+    } else {
+      this.dom.modeBadge.textContent = `單人 · ${cfg.shortLabel}`;
+    }
 
     // 重建棋盤格子（若尺寸改變）
     if (this.builtBoardSize !== this.engine.boardSize) {
@@ -677,13 +1162,21 @@ const App = {
       if (allPassed) pill.classList.add('passed');
 
       const dotsHtml = p.colors.map(c => `<span class="color-dot ${c}"></span>`).join('');
-      const aiTag = p.type === 'human' ? '' : `<span class="pill-ai-tag">${p.type === 'ai-easy' ? 'AI簡' : 'AI'}</span>`;
+      const isMe = this.isOnlineMode && p.id === this.onlineMySeatIndex;
+      const isOfflineAI = this.isOnlineMode && this._isSeatCurrentlyOffline(p.id);
+      let roleTag = '';
+      if (this.isOnlineMode) {
+        if (isOfflineAI) roleTag = `<span class="pill-offline-ai">🤖 離線AI代打</span>`;
+        else if (isMe) roleTag = `<span class="pill-me-tag">你</span>`;
+      } else if (p.type !== 'human') {
+        roleTag = `<span class="pill-ai-tag">${p.type === 'ai-easy' ? 'AI簡' : 'AI'}</span>`;
+      }
       const passTag = allPassed ? `<span class="pill-pass-tag">已結束</span>` : '';
 
       pill.innerHTML = `
         <div class="pill-dots">${dotsHtml}</div>
         <span class="pill-name">${this._escapeHtml(p.name)}</span>
-        ${aiTag}
+        ${roleTag}
         <span class="pill-score">剩 ${remSquares} 格</span>
         ${passTag}
       `;
@@ -859,7 +1352,15 @@ const App = {
       this.dom.statusText.textContent = `遊戲結束！冠軍：${top.player.name}（剩 ${top.remainingSquares} 格）`;
     } else if (!this._isHumanTurn()) {
       const neutralNote = (this.engine.modeId === '3p' && curColor === this.engine.neutralColor) ? '（中立黃色）' : `（${colorDef.name}）`;
-      this.dom.statusText.textContent = `🤖 ${curPlayer.name}${neutralNote} 正在思考…`;
+      if (this.isOnlineMode) {
+        if (this._isSeatCurrentlyOffline(curPlayer.id)) {
+          this.dom.statusText.textContent = `🤖 ${curPlayer.name} 已離線，目前改由 AI 代打${neutralNote}…`;
+        } else {
+          this.dom.statusText.textContent = `⏳ 等待 ${curPlayer.name}${neutralNote} 落子…`;
+        }
+      } else {
+        this.dom.statusText.textContent = `🤖 ${curPlayer.name}${neutralNote} 正在思考…`;
+      }
     } else {
       const cs = this.engine.colorState[curColor];
       const neutralNote = (this.engine.modeId === '3p' && curColor === this.engine.neutralColor) ? '操作中立黃色' : colorDef.name;
@@ -869,7 +1370,9 @@ const App = {
       this.dom.statusText.textContent = `輪到 ${curPlayer.name}（${neutralNote}）${firstTip}`;
     }
 
-    this.dom.btnUndo.disabled = this.engine.history.length === 0;
+    this.dom.btnUndo.classList.toggle('hidden', this.isOnlineMode);
+    this.dom.btnLeaveOnline.classList.toggle('hidden', !this.isOnlineMode);
+    this.dom.btnUndo.disabled = this.isOnlineMode || this.engine.history.length === 0;
     this.dom.btnPass.disabled = this.engine.gameOver || !this._isHumanTurn();
   },
 
@@ -993,8 +1496,13 @@ const App = {
 
   /* ===================== 選牌與旋轉翻轉 ===================== */
   _isHumanTurn() {
+    if (this.engine.gameOver) return false;
     const p = this.engine.getCurrentPlayer();
-    return p && p.type === 'human';
+    if (!p) return false;
+    if (this.isOnlineMode) {
+      return !this.onlineSubmitting && p.id === this.onlineMySeatIndex;
+    }
+    return p.type === 'human';
   },
 
   selectPiece(pieceId, playSound = true) {
@@ -1204,8 +1712,49 @@ const App = {
     this._attemptPlace(this.stagedPos.baseR, this.stagedPos.baseC);
   },
 
-  _attemptPlace(baseR, baseC) {
+  async _attemptPlace(baseR, baseC) {
     const curColor = this.engine.getCurrentColor();
+    const curPlayer = this.engine.getCurrentPlayer();
+
+    if (this.isOnlineMode) {
+      if (!this._isHumanTurn()) return;
+      const tempEngine = new BlokusEngine();
+      tempEngine.deserialize(this.engine.serialize());
+      const res = tempEngine.placePiece(curColor, this.selectedPieceId, this.selectedCells, baseR, baseC);
+      if (!res.ok) {
+        SoundFX.error();
+        this.showToast(res.reason, 'error');
+        return;
+      }
+
+      this.onlineSubmitting = true;
+      this.stagedPos = null;
+      this._updatePreviewOverlay();
+
+      const expectedSeq = this.onlineLastMoveSeq;
+      const skipMsg = (res.skippedColors && res.skippedColors.length > 0)
+        ? `（${res.skippedColors.map(c => COLOR_DEFS[c].name).join('、')}已無處可放）`
+        : '';
+      const commitRes = await BlokusOnline.commitGameState({
+        engineJson: tempEngine.serialize(),
+        expectedMoveSeq: expectedSeq,
+        lastEvent: `${curPlayer.name} 放下了方塊${skipMsg}`,
+        isFinished: tempEngine.gameOver,
+        byAI: false,
+        actionSeat: this.onlineMySeatIndex
+      });
+
+      this.onlineSubmitting = false;
+      if (commitRes.ok && commitRes.state) {
+        this._onOnlineStateUpdate(commitRes.state);
+      } else if (commitRes.conflict && commitRes.latestState) {
+        this._onOnlineStateUpdate(commitRes.latestState);
+      } else {
+        this.showToast('網路同步失敗，請重試', 'error');
+      }
+      return;
+    }
+
     const res = this.engine.placePiece(curColor, this.selectedPieceId, this.selectedCells, baseR, baseC);
 
     if (!res.ok) {
@@ -1235,6 +1784,7 @@ const App = {
   },
 
   _maybeTriggerAI() {
+    if (this.isOnlineMode) return;
     if (this.engine.gameOver) return;
     const player = this.engine.getCurrentPlayer();
     if (!player || player.type === 'human') return;
@@ -1266,6 +1816,7 @@ const App = {
 
   /* ===================== 復原與手動跳過 ===================== */
   handleUndo() {
+    if (this.isOnlineMode) return;
     if (this.engine.history.length === 0) return;
     this._cancelAI();
 
@@ -1283,13 +1834,32 @@ const App = {
     this.showToast('已復原上一手');
   },
 
-  handleManualPass() {
+  async handleManualPass() {
     if (this.engine.gameOver || !this._isHumanTurn()) return;
     const curColor = this.engine.getCurrentColor();
+    const curPlayer = this.engine.getCurrentPlayer();
     const ok = confirm(`確定要讓「${COLOR_DEFS[curColor].name}」跳過本局後續所有回合嗎？`);
     if (!ok) return;
 
     SoundFX.click();
+    if (this.isOnlineMode) {
+      this.onlineSubmitting = true;
+      const tempEngine = new BlokusEngine();
+      tempEngine.deserialize(this.engine.serialize());
+      tempEngine.passCurrentColor();
+      const res = await BlokusOnline.commitGameState({
+        engineJson: tempEngine.serialize(),
+        expectedMoveSeq: this.onlineLastMoveSeq,
+        lastEvent: `${curPlayer.name} 跳過了 ${COLOR_DEFS[curColor].name}`,
+        isFinished: tempEngine.gameOver,
+        byAI: false,
+        actionSeat: this.onlineMySeatIndex
+      });
+      this.onlineSubmitting = false;
+      if (res.ok && res.state) this._onOnlineStateUpdate(res.state);
+      return;
+    }
+
     this.engine.passCurrentColor();
     this._saveState();
     this._onGameStateChanged({ autoSelect: true });
@@ -1328,11 +1898,19 @@ const App = {
       this.dom.rankingList.appendChild(el);
     });
 
+    if (this.isOnlineMode && this.onlineState && this.onlineState.meta) {
+      const isHost = this.onlineState.meta.hostId === BlokusOnline.getMyPlayerId();
+      this.dom.btnPlayAgain.textContent = isHost ? '🔄 回等候室再來一局' : '🚪 離開房間';
+    } else {
+      this.dom.btnPlayAgain.textContent = '🔄 再玩一局';
+    }
+
     this.dom.resultModal.classList.remove('hidden');
   },
 
   /* ===================== 工具函式 ===================== */
   _saveState() {
+    if (this.isOnlineMode) return;
     try {
       localStorage.setItem(SAVE_KEY, this.engine.serialize());
     } catch {
