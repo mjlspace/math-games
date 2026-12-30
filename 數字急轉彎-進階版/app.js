@@ -16,6 +16,7 @@
   let demoMode = false;
   let currentGame = null;
   let soloTimerHandle = null;
+  let soloPenaltyHandle = null;
   let soloShowHint = true;
   let vsCountdownHandle = null;
   let vsAcceptInput = false;
@@ -184,6 +185,9 @@
     hand: [],
     drawPile: [],
     cooldownUntil: 0,
+    penaltyUntil: 0,
+    consecutiveWrong: 0,
+    penaltyHandle: null,
     busy: false,
     lastDeadlockSeq: 0,
     lastWinnerRoundShown: 0,
@@ -289,6 +293,8 @@
       clearInterval(soloTimerHandle);
       soloTimerHandle = null;
     }
+    clearPenaltyOverlay('solo');
+    clearPenaltyOverlay('online');
     if (vsCountdownHandle) {
       clearInterval(vsCountdownHandle);
       vsCountdownHandle = null;
@@ -297,6 +303,62 @@
       clearInterval(onlineLocal.countdownHandle);
       onlineLocal.countdownHandle = null;
     }
+  }
+
+  // -------------------- 防亂按 10 秒倒數鎖定遮罩 --------------------
+  function clearPenaltyOverlay(mode) {
+    if (mode === 'solo') {
+      if (soloPenaltyHandle) {
+        clearInterval(soloPenaltyHandle);
+        soloPenaltyHandle = null;
+      }
+      const ov = $('solo-penalty-overlay');
+      if (ov) ov.classList.add('hidden');
+    } else {
+      if (onlineLocal.penaltyHandle) {
+        clearInterval(onlineLocal.penaltyHandle);
+        onlineLocal.penaltyHandle = null;
+      }
+      onlineLocal.penaltyUntil = 0;
+      const ov = $('ot-penalty-overlay');
+      if (ov) ov.classList.add('hidden');
+    }
+  }
+
+  function startPenaltyOverlay(mode, penaltyUntil, durationMs = E.MISPLAY_PENALTY_MS || 10000) {
+    const isSolo = mode === 'solo';
+    clearPenaltyOverlay(mode);
+    if (!isSolo) onlineLocal.penaltyUntil = penaltyUntil;
+
+    const overlay = $(isSolo ? 'solo-penalty-overlay' : 'ot-penalty-overlay');
+    const secEl = $(isSolo ? 'solo-penalty-sec' : 'ot-penalty-sec');
+    const barEl = $(isSolo ? 'solo-penalty-bar' : 'ot-penalty-bar');
+    if (!overlay || !secEl || !barEl) return;
+
+    const tick = () => {
+      const rem = penaltyUntil - Date.now();
+      if (rem <= 0) {
+        clearPenaltyOverlay(mode);
+        SFX.beep(true);
+        if (isSolo) {
+          if (currentGame && currentGame.mode === 'solo' && !currentGame.finished) {
+            $('solo-toast').textContent = '✅ 鎖定解除！算清楚後再出牌喔～';
+          }
+        } else if (onlineLocal.active) {
+          setOnlineFeedback('✅ 鎖定解除！現在可以繼續搶牌了');
+        }
+        return;
+      }
+      secEl.textContent = String(Math.ceil(rem / 1000));
+      barEl.style.width = `${Math.max(0, Math.min(100, (rem / durationMs) * 100))}%`;
+    };
+
+    overlay.classList.remove('hidden');
+    tick();
+
+    const handle = setInterval(tick, 100);
+    if (isSolo) soloPenaltyHandle = handle;
+    else onlineLocal.penaltyHandle = handle;
   }
 
   // -------------------- 大廳渲染 --------------------
@@ -424,7 +486,14 @@
     const res = E.attemptPlayCard(currentGame, 0, cardUid);
 
     if (!res.ok) {
-      if (res.reason === 'mismatch') {
+      if (res.reason === 'penalty_triggered') {
+        SFX.wrong();
+        el.classList.remove('shake');
+        void el.offsetWidth;
+        el.classList.add('shake');
+        $('solo-toast').textContent = '⏸️ 連續出錯 3 次，暫停出牌 10 秒！先冷靜算清楚中央算式喔。';
+        startPenaltyOverlay('solo', res.penaltyUntil, res.durationMs);
+      } else if (res.reason === 'mismatch') {
         SFX.wrong();
         el.classList.remove('shake');
         void el.offsetWidth;
@@ -432,11 +501,14 @@
         const c = currentGame.centerCard;
         const info = E.evaluateCard(c);
         const hintTip = c.type === 'mul'
-          ? `再算算看 ${info.exprText} 的十位數或個位數喔（個位 0 不計）！`
+          ? `再算算看 ${info.exprText} 的十位數或個位數（個位 0 不計）`
           : (c.type === 'div'
-            ? `再算算看 ${info.exprText} 的商是多少喔！`
-            : `再算算看 ${info.exprText} 的商或餘數是多少喔！`);
-        $('solo-toast').textContent = `這張不對喔！${hintTip}`;
+            ? `再算算看 ${info.exprText} 的商`
+            : `再算算看 ${info.exprText} 的商或餘數`);
+        const warn = res.remainingTries === 1
+          ? '（⚠️ 再錯 1 次將暫停出牌 10 秒！）'
+          : `（再連續錯 ${res.remainingTries} 次將暫停 10 秒）`;
+        $('solo-toast').textContent = `這張不對喔！${hintTip} ${warn}`;
       }
       return;
     }
@@ -878,11 +950,14 @@
     onlineLocal.hand = [];
     onlineLocal.drawPile = [];
     onlineLocal.cooldownUntil = 0;
+    onlineLocal.penaltyUntil = 0;
+    onlineLocal.consecutiveWrong = 0;
     onlineLocal.busy = false;
     onlineLocal.lastDeadlockSeq = 0;
     onlineLocal.lastWinnerRoundShown = 0;
     onlineLocal.acceptInput = false;
     onlineLocal.lastNeedsDeadlock = null;
+    clearPenaltyOverlay('online');
     if (onlineLocal.countdownHandle) {
       clearInterval(onlineLocal.countdownHandle);
       onlineLocal.countdownHandle = null;
@@ -992,6 +1067,9 @@
       onlineLocal.roundNumLoaded = meta.roundNum;
       onlineLocal.lastDeadlockSeq = 0;
       onlineLocal.lastNeedsDeadlock = null;
+      onlineLocal.consecutiveWrong = 0;
+      onlineLocal.cooldownUntil = 0;
+      clearPenaltyOverlay('online');
       onlineLocal.acceptInput = false;
       closeModal('modal-victory');
 
@@ -1016,6 +1094,7 @@
       onlineLocal.acceptInput = true;
     } else if (meta.status === 'finished') {
       onlineLocal.acceptInput = false;
+      clearPenaltyOverlay('online');
       $('ot-countdown-overlay').classList.add('hidden');
       if (onlineLocal.lastWinnerRoundShown !== meta.roundNum) {
         onlineLocal.lastWinnerRoundShown = meta.roundNum;
@@ -1336,16 +1415,32 @@
     const pub = O.getPublicState();
     if (!onlineLocal.active || !onlineLocal.acceptInput || onlineLocal.busy) return;
     if (!pub || !pub.meta || pub.meta.status !== 'playing') return;
-    if (Date.now() < onlineLocal.cooldownUntil) return;
+    const now = Date.now();
+    if (now < onlineLocal.penaltyUntil || now < onlineLocal.cooldownUntil) return;
 
     const centerCard = pub.center && pub.center.card;
     if (!centerCard || !E.canPlayCard(card, centerCard)) {
       SFX.wrong();
-      onlineLocal.cooldownUntil = Date.now() + 450;
       el.classList.remove('shake');
       void el.offsetWidth;
       el.classList.add('shake');
-      setOnlineFeedback('不合喔！再算一下中央算式');
+
+      const threshold = E.MISPLAY_PENALTY_THRESHOLD || 3;
+      const durationMs = E.MISPLAY_PENALTY_MS || 10000;
+      onlineLocal.consecutiveWrong += 1;
+
+      if (onlineLocal.consecutiveWrong >= threshold) {
+        onlineLocal.consecutiveWrong = 0;
+        const until = now + durationMs;
+        onlineLocal.cooldownUntil = until;
+        setOnlineFeedback('⏸️ 連續出錯太多次，暫停出牌 10 秒！');
+        startPenaltyOverlay('online', until, durationMs);
+      } else {
+        onlineLocal.cooldownUntil = now + 450;
+        const left = threshold - onlineLocal.consecutiveWrong;
+        const warn = left === 1 ? '（⚠️ 再錯 1 次將暫停 10 秒！）' : `（再連續錯 ${left} 次將暫停 10 秒）`;
+        setOnlineFeedback(`不合喔！再算一下中央算式 ${warn}`);
+      }
       return;
     }
 
@@ -1372,6 +1467,7 @@
         onlineLocal.hand.push(onlineLocal.drawPile.pop());
       }
 
+      onlineLocal.consecutiveWrong = 0;
       SFX.play();
       setOnlineFeedback('');
 
@@ -1397,6 +1493,7 @@
   function handleOnlineDraw() {
     const pub = O.getPublicState();
     if (!onlineLocal.active || !onlineLocal.acceptInput || onlineLocal.busy) return;
+    if (Date.now() < onlineLocal.penaltyUntil) return;
     if (!pub || !pub.meta || pub.meta.status !== 'playing') return;
     if (onlineLocal.drawPile.length === 0) return;
 

@@ -5,6 +5,8 @@
 window.SevenAteNineEngine = (() => {
   const BASE_HAND_SIZE = 7;
   const MAX_HAND_SIZE = 9;
+  const MISPLAY_PENALTY_THRESHOLD = 3;
+  const MISPLAY_PENALTY_MS = 10000;
 
   // 單人暖身 3 關定義（預設 7 張手牌、最多抽至 9 張）
   const SOLO_LEVELS = [
@@ -119,6 +121,8 @@ window.SevenAteNineEngine = (() => {
           hand,
           drawPile,
           cooldownUntil: 0,
+          penaltyUntil: 0,
+          consecutiveWrong: 0,
           playedCount: 0,
           wrongCount: 0
         }
@@ -153,6 +157,8 @@ window.SevenAteNineEngine = (() => {
           hand: p1Cards.splice(0, Math.min(BASE_HAND_SIZE, p1Cards.length)),
           drawPile: p1Cards,
           cooldownUntil: 0,
+          penaltyUntil: 0,
+          consecutiveWrong: 0,
           playedCount: 0,
           wrongCount: 0
         },
@@ -163,6 +169,8 @@ window.SevenAteNineEngine = (() => {
           hand: p2Cards.splice(0, Math.min(BASE_HAND_SIZE, p2Cards.length)),
           drawPile: p2Cards,
           cooldownUntil: 0,
+          penaltyUntil: 0,
+          consecutiveWrong: 0,
           playedCount: 0,
           wrongCount: 0
         }
@@ -180,6 +188,10 @@ window.SevenAteNineEngine = (() => {
     const player = state.players[playerIndex];
     if (!player) return { ok: false, reason: 'invalid_player' };
 
+    if (now < player.penaltyUntil) {
+      return { ok: false, reason: 'penalty', remainingMs: player.penaltyUntil - now };
+    }
+
     if (now < player.cooldownUntil) {
       return { ok: false, reason: 'cooldown' };
     }
@@ -190,11 +202,31 @@ window.SevenAteNineEngine = (() => {
     const card = player.hand[idx];
     if (!canPlayCard(card, state.centerCard)) {
       player.wrongCount += 1;
+      player.consecutiveWrong = (player.consecutiveWrong || 0) + 1;
+      if (player.consecutiveWrong >= MISPLAY_PENALTY_THRESHOLD) {
+        player.consecutiveWrong = 0;
+        player.penaltyUntil = now + MISPLAY_PENALTY_MS;
+        player.cooldownUntil = player.penaltyUntil;
+        return {
+          ok: false,
+          reason: 'penalty_triggered',
+          card,
+          penaltyUntil: player.penaltyUntil,
+          durationMs: MISPLAY_PENALTY_MS
+        };
+      }
       player.cooldownUntil = now + 450; // 短暫冷卻防狂點
-      return { ok: false, reason: 'mismatch', card };
+      return {
+        ok: false,
+        reason: 'mismatch',
+        card,
+        consecutiveWrong: player.consecutiveWrong,
+        remainingTries: MISPLAY_PENALTY_THRESHOLD - player.consecutiveWrong
+      };
     }
 
     // 合法出牌！
+    player.consecutiveWrong = 0;
     player.hand.splice(idx, 1);
     player.playedCount += 1;
     state.centerCard = card;
@@ -222,6 +254,7 @@ window.SevenAteNineEngine = (() => {
     if (state.finished) return { ok: false, reason: 'finished' };
     const player = state.players[playerIndex];
     if (!player) return { ok: false, reason: 'invalid_player' };
+    if (now < player.penaltyUntil) return { ok: false, reason: 'penalty', remainingMs: player.penaltyUntil - now };
     if (now < player.cooldownUntil) return { ok: false, reason: 'cooldown' };
 
     if (player.drawPile.length === 0) {
@@ -312,6 +345,8 @@ window.SevenAteNineEngine = (() => {
   return {
     BASE_HAND_SIZE,
     MAX_HAND_SIZE,
+    MISPLAY_PENALTY_THRESHOLD,
+    MISPLAY_PENALTY_MS,
     SOLO_LEVELS,
     wrap10,
     getValidTargets,

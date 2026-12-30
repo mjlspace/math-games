@@ -129,6 +129,18 @@
               <span class="pile-sub">最多9張</span>
             </div>
           </button>
+          <!-- 連續出錯防亂按 10 秒倒數遮罩 -->
+          <div id="solo-penalty-overlay" class="penalty-overlay hidden" role="alert" aria-live="assertive">
+            <div class="penalty-card">
+              <div class="penalty-title">⏸️ 連續出錯太多次，暫停出牌！</div>
+              <div class="penalty-timer-row">
+                <strong id="solo-penalty-sec" class="penalty-sec">10</strong>
+                <span class="penalty-unit">秒後解鎖</span>
+              </div>
+              <div class="penalty-bar"><div id="solo-penalty-bar" class="penalty-bar-fill"></div></div>
+              <div class="penalty-sub">請先冷靜算清楚中央目標牌，不要亂按喔！</div>
+            </div>
+          </div>
         </div>
       </div>
     </main>
@@ -249,6 +261,18 @@
               <span class="pile-sub">最多9張</span>
             </div>
           </button>
+        </div>
+        <!-- 連續出錯防亂按 10 秒倒數遮罩（不遮擋中央海底公牌） -->
+        <div id="ot-penalty-overlay" class="penalty-overlay hidden" role="alert" aria-live="assertive">
+          <div class="penalty-card">
+            <div class="penalty-title">⏸️ 連續出錯太多次，暫停出牌！</div>
+            <div class="penalty-timer-row">
+              <strong id="ot-penalty-sec" class="penalty-sec">10</strong>
+              <span class="penalty-unit">秒後解鎖</span>
+            </div>
+            <div class="penalty-bar"><div id="ot-penalty-bar" class="penalty-bar-fill"></div></div>
+            <div class="penalty-sub">先看看上方海底公牌慢慢算，倒數結束即可繼續搶牌！</div>
+          </div>
         </div>
       </section>
 

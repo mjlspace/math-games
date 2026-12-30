@@ -2218,3 +2218,92 @@ html, body {
     padding: 6px 8px;
   }
 }
+
+/* ==================== 防亂按 10 秒禁出牌倒數遮罩 ==================== */
+.solo-dock,
+.ot-my-zone {
+  position: relative;
+}
+
+.penalty-overlay {
+  position: absolute;
+  inset: -6px;
+  z-index: 25;
+  background: rgba(59, 49, 40, 0.56);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  animation: penaltyFadeIn 0.18s ease;
+}
+
+@keyframes penaltyFadeIn {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.penalty-card {
+  background: #fff9f6;
+  border: 3px solid var(--stamp-red, #c64132);
+  border-radius: 18px;
+  padding: 12px 22px;
+  width: min(390px, 94%);
+  text-align: center;
+  box-shadow: 0 12px 28px rgba(45, 25, 18, 0.32);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.penalty-title {
+  font-size: 15.5px;
+  font-weight: 900;
+  color: var(--stamp-red, #c64132);
+}
+
+.penalty-timer-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+}
+
+.penalty-sec {
+  font-size: 40px;
+  line-height: 1;
+  font-weight: 900;
+  color: var(--accent-dark, #b6512d);
+  font-variant-numeric: tabular-nums;
+}
+
+.penalty-unit {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--text-main, #3b3128);
+}
+
+.penalty-bar {
+  width: 100%;
+  height: 9px;
+  background: #f0dfd8;
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.penalty-bar-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #d96b43 0%, #c64132 100%);
+  border-radius: 99px;
+  transition: width 0.1s linear;
+}
+
+.penalty-sub {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-muted, #7a6c5d);
+}
